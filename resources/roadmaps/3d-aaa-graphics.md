@@ -1,0 +1,384 @@
+# {{GAME_NAME}} · AAA Craft & Rendering Checklist
+
+Living backlog for {{SLUG}}. Each Gauntlet cycle, the Director reads this checklist alongside STATE.md, picks **1 player-visible visual or world gap**, and attaches 1–3 exact unchecked techniques below to the Builder brief.
+- Mark [x] only after the Blind Judge passes and merges.
+- If a technique is unavailable in your active renderer, implement its closest real-time equivalent or mark [~] with a brief note rather than faking it.
+
+## Lighting
+- [ ] Global Illumination (GI)
+- [ ] Real-time GI
+- [ ] Baked GI
+- [ ] Lightmaps
+- [ ] Light Probes
+- [ ] Irradiance Volumes
+- [ ] DDGI (Dynamic Diffuse Global Illumination)
+- [ ] Radiance Cache
+- [ ] Surfel GI
+- [ ] Voxel GI (VXGI)
+- [ ] Screen-Space GI (SSGI)
+- [ ] Lumen-style Hybrid GI
+- [ ] Multi-Bounce Indirect Light
+- [ ] Color Bleeding
+- [ ] Sky Light
+- [ ] Skylight Occlusion
+- [ ] Bent Normals
+- [ ] Spherical Harmonics (SH) Lighting
+- [ ] Image-Based Lighting (IBL)
+- [ ] HDRI Environment Lighting
+- [ ] Physical Sun & Sky
+- [ ] Directional Light
+- [ ] Point / Spot / Rect / Area Lights
+- [ ] LTC Area Lights
+- [ ] IES Light Profiles
+- [ ] Light Functions / Gobos / Cookies
+- [ ] Emissive Lighting
+- [ ] Practical Lights
+- [ ] Motivated Lighting
+- [ ] Three-Point Lighting
+- [ ] Rim Light
+- [ ] Bounce Card / Fill Light
+- [ ] Light Portals
+- [ ] Clustered Forward / Deferred Lighting
+- [ ] Tiled Lighting
+- [ ] Many-Light Sampling
+- [ ] ReSTIR
+- [ ] MegaLights-style Stochastic Lighting
+- [ ] Light Leaking Prevention
+- [ ] Physically Based Light Units (Lux, Lumens, Candela)
+- [ ] Kelvin Color Temperature
+- [ ] Time-of-Day Lighting
+
+## Shadows & Occlusion
+- [ ] Shadow Maps
+- [ ] Cascaded Shadow Maps (CSM)
+- [ ] Cascade Blending
+- [ ] Virtual Shadow Maps
+- [ ] PCF Soft Shadows
+- [ ] PCSS (Percentage-Closer Soft Shadows)
+- [ ] Contact Shadows
+- [ ] Screen-Space Shadows
+- [ ] Distance Field Shadows
+- [ ] Capsule Shadows
+- [ ] Ray-Traced Shadows
+- [ ] Cloud Shadows
+- [ ] Shadow Bias / Slope Bias
+- [ ] Ambient Occlusion (AO)
+- [ ] SSAO
+- [ ] HBAO+
+- [ ] GTAO
+- [ ] Ray-Traced AO (RTAO)
+- [ ] Distance Field AO
+- [ ] Baked AO
+- [ ] Specular Occlusion
+- [ ] Micro-Shadowing
+- [ ] Horizon-Based Occlusion
+
+## Reflections
+- [ ] Screen-Space Reflections (SSR)
+- [ ] Hi-Z SSR
+- [ ] Reflection Probes
+- [ ] Reflection Captures
+- [ ] Box-Projected / Parallax-Corrected Cubemaps
+- [ ] Planar Reflections
+- [ ] Ray-Traced Reflections
+- [ ] Hybrid Reflections (SSR + RT Fallback)
+- [ ] Stochastic SSR
+- [ ] Glossy Reflections
+- [ ] Fresnel
+- [ ] Specular Highlights
+- [ ] Specular Anti-Aliasing
+
+## Ray Tracing & Path Tracing
+- [ ] Hardware Ray Tracing
+- [ ] Ray Queries / Inline Ray Tracing
+- [ ] BVH (Bounding Volume Hierarchy)
+- [ ] TLAS / BLAS
+- [ ] RT Global Illumination (RTGI)
+- [ ] RT Reflections
+- [ ] RT Shadows
+- [ ] RT Translucency
+- [ ] RT Caustics
+- [ ] Path Tracing
+- [ ] Denoising
+- [ ] SVGF / Temporal Denoiser
+- [ ] NRD-style Denoising
+- [ ] Importance Sampling
+- [ ] Blue Noise Sampling
+
+## Materials & Surfaces
+- [ ] PBR (Physically Based Rendering)
+- [ ] Metallic / Roughness Workflow
+- [ ] Albedo / Base Color
+- [ ] Normal Maps
+- [ ] Detail Normal Maps
+- [ ] Roughness Maps
+- [ ] Height Maps
+- [ ] Parallax Occlusion Mapping (POM)
+- [ ] Displacement
+- [ ] Tessellation
+- [ ] Micro-Displacement
+- [ ] Triplanar Mapping
+- [ ] Layered Materials
+- [ ] Material Blending
+- [ ] Vertex Color Blending
+- [ ] Height-Based Blending
+- [ ] Clear Coat
+- [ ] Anisotropy
+- [ ] Sheen
+- [ ] Thin-Film Iridescence
+- [ ] Subsurface Scattering (SSS)
+- [ ] Screen-Space Subsurface Scattering
+- [ ] Translucency
+- [ ] Two-Sided Foliage Shading
+- [ ] Transmission
+- [ ] Multi-Scatter Energy Compensation
+- [ ] GGX / Microfacet BRDF
+- [ ] Detail Textures
+- [ ] Texture Atlases
+- [ ] Trim Sheets
+- [ ] Tileable Textures
+- [ ] Texture Bombing / Anti-Tiling
+- [ ] Stochastic Texturing
+- [ ] Decals
+- [ ] Deferred Decals
+- [ ] Mesh Decals
+- [ ] Wear & Tear / Edge Wear
+- [ ] Weathering
+- [ ] Grime / Dirt Masks
+- [ ] Curvature Maps
+- [ ] Wetness / Rain Puddles
+- [ ] Snow Accumulation
+- [ ] Moss / Age Layers
+- [ ] Procedural Materials
+
+## Geometry & Detail
+- [ ] Level of Detail (LOD)
+- [ ] HLOD (Hierarchical LOD)
+- [ ] Virtual Geometry (Nanite-style)
+- [ ] Meshlets / Cluster Culling
+- [ ] GPU-Driven Rendering
+- [ ] Indirect Draw
+- [ ] Instancing
+- [ ] Hierarchical Instanced Meshes
+- [ ] Impostors
+- [ ] Octahedral Impostors
+- [ ] Billboards
+- [ ] Mesh Simplification
+- [ ] Bevel / Chamfer Edges
+- [ ] Weighted Normals
+- [ ] Smoothing Groups
+- [ ] Silhouette Detail
+- [ ] Kitbashing
+- [ ] Modular Assets
+- [ ] Frustum Culling
+- [ ] Occlusion Culling
+- [ ] Hi-Z Occlusion
+- [ ] Distance Culling
+- [ ] Streaming
+- [ ] Virtual Texturing
+- [ ] Runtime Virtual Texturing
+- [ ] Mipmapping
+- [ ] Texture Streaming
+
+## Atmosphere & Sky
+- [ ] Physical Sky Atmosphere
+- [ ] Rayleigh Scattering
+- [ ] Mie Scattering
+- [ ] Aerial Perspective
+- [ ] Height Fog
+- [ ] Exponential Height Fog
+- [ ] Volumetric Fog
+- [ ] Froxel Fog
+- [ ] God Rays / Light Shafts
+- [ ] Crepuscular Rays
+- [ ] Volumetric Clouds
+- [ ] Cloud Shadows
+- [ ] Sky Dome
+- [ ] Star Field / Night Sky
+- [ ] Moonlight
+- [ ] Weather System
+- [ ] Rain / Snow Particles
+- [ ] Wind System
+- [ ] Dust / Haze
+- [ ] Heat Shimmer
+
+## Water
+- [ ] FFT Ocean
+- [ ] Gerstner Waves
+- [ ] Water Caustics
+- [ ] Underwater Fog
+- [ ] Refraction
+- [ ] Foam
+- [ ] Shoreline Waves
+- [ ] Flow Maps
+- [ ] Depth-Based Water Color
+- [ ] Water Reflections
+- [ ] Wet Surfaces
+- [ ] Ripples
+
+## Foliage & Nature
+- [ ] Foliage Wind Animation
+- [ ] Vertex Wind
+- [ ] Pivot Painter
+- [ ] Grass Instancing
+- [ ] Grass Interaction
+- [ ] Tree Impostors
+- [ ] Foliage Translucency
+- [ ] Leaf Backlighting
+- [ ] Alpha-to-Coverage
+- [ ] Dithered LOD Transition
+- [ ] Procedural Scattering
+- [ ] Biome Rules
+- [ ] Ground Cover
+- [ ] Rocks & Debris Scattering
+- [ ] Terrain Blending
+- [ ] Landscape Layers
+
+## Post-Processing & Camera
+- [ ] HDR Rendering
+- [ ] Tone Mapping
+- [ ] ACES
+- [ ] Filmic Tone Curve
+- [ ] AgX
+- [ ] Color Grading
+- [ ] LUTs
+- [ ] Auto-Exposure / Eye Adaptation
+- [ ] EV100 Exposure
+- [ ] Local Exposure
+- [ ] Bloom
+- [ ] Lens Flare
+- [ ] Anamorphic Flare
+- [ ] Depth of Field (DoF)
+- [ ] Bokeh
+- [ ] Motion Blur
+- [ ] Per-Object Motion Blur
+- [ ] Chromatic Aberration
+- [ ] Vignette
+- [ ] Film Grain
+- [ ] Lens Distortion
+- [ ] Sharpening
+- [ ] Physical Camera (Aperture, Shutter, ISO)
+- [ ] Cine Camera
+- [ ] Focal Length / Sensor Size
+- [ ] Camera Shake
+- [ ] White Balance
+
+## Anti-Aliasing & Upscaling
+- [ ] TAA (Temporal Anti-Aliasing)
+- [ ] TSR (Temporal Super Resolution)
+- [ ] DLSS
+- [ ] FSR
+- [ ] XeSS
+- [ ] MSAA
+- [ ] FXAA
+- [ ] SMAA
+- [ ] Temporal Reprojection
+- [ ] Jitter
+- [ ] Motion Vectors
+- [ ] Dynamic Resolution
+- [ ] Frame Generation
+
+## Animation & Characters
+- [ ] Skeletal Animation
+- [ ] Control Rig
+- [ ] IK (Inverse Kinematics)
+- [ ] Full-Body IK
+- [ ] Foot IK / Foot Placement
+- [ ] Motion Matching
+- [ ] Animation Blending
+- [ ] Blend Spaces
+- [ ] State Machines
+- [ ] Root Motion
+- [ ] Motion Warping
+- [ ] Procedural Animation
+- [ ] Additive Animation
+- [ ] Ragdoll
+- [ ] Physical Animation
+- [ ] Cloth Simulation
+- [ ] Hair / Groom
+- [ ] Strand Hair
+- [ ] Facial Animation
+- [ ] Blend Shapes / Morph Targets
+- [ ] Eye Shading
+- [ ] Skin Shading
+- [ ] Secondary Motion
+- [ ] Retargeting
+
+## VFX & Physics
+- [ ] Particle Systems
+- [ ] GPU Particles
+- [ ] Niagara-style VFX
+- [ ] Flipbook Textures
+- [ ] Soft Particles
+- [ ] Fluid Simulation
+- [ ] Smoke / Fire Simulation
+- [ ] Destruction
+- [ ] Fracture
+- [ ] Rigid Body Physics
+- [ ] Vehicle Physics
+- [ ] Soft Body
+- [ ] Debris
+- [ ] Impact Effects
+- [ ] Screen-Space Effects
+
+## Game Feel
+- [ ] Hit Stop
+- [ ] Screen Shake
+- [ ] Camera Lag / Smoothing
+- [ ] Camera Look-Ahead
+- [ ] Coyote Time
+- [ ] Input Buffering
+- [ ] Animation Canceling
+- [ ] Juice
+- [ ] Haptics / Rumble
+- [ ] Responsive Controls
+- [ ] Easing Curves
+- [ ] Squash & Stretch
+- [ ] Anticipation
+- [ ] Follow-Through
+
+## Audio
+- [ ] Spatial Audio
+- [ ] HRTF
+- [ ] Occlusion / Obstruction
+- [ ] Reverb Zones
+- [ ] Convolution Reverb
+- [ ] Ambisonics
+- [ ] Procedural Audio
+- [ ] Adaptive Music
+- [ ] Dynamic Mixing
+- [ ] Footstep Surface Detection
+- [ ] Doppler Effect
+- [ ] Ambient Soundscapes
+
+## World Building
+- [ ] World Partition / Streaming
+- [ ] Open World Streaming
+- [ ] Procedural Content Generation (PCG)
+- [ ] Data Layers
+- [ ] Level Instances
+- [ ] Landscape Sculpting
+- [ ] Spline Tools
+- [ ] Road Generation
+- [ ] Set Dressing
+- [ ] Environmental Storytelling
+- [ ] Composition
+- [ ] Leading Lines
+- [ ] Value Hierarchy
+- [ ] Color Scripting
+- [ ] Silhouette Readability
+- [ ] Scale Reference
+- [ ] Clutter / Props
+
+## Performance
+- [ ] Frame Budget
+- [ ] GPU Profiling
+- [ ] Draw Call Batching
+- [ ] Async Compute
+- [ ] Shader Caching
+- [ ] PSO Precaching
+- [ ] Variable Rate Shading
+- [ ] Overdraw Reduction
+- [ ] Memory Streaming
+- [ ] Bindless Rendering
+- [ ] Render Graph
