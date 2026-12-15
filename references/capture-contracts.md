@@ -44,7 +44,9 @@ if (params.has("shot")) {
   waitForAssetsAndWarmupFrames(20).then(() => { window.__GAUNTLET_READY = true; });
 }
 ```
-Capture via Playwright / Chromium (`--enable-unsafe-webgpu`, `deviceScaleFactor: 1`, `viewport: { width: 1920, height: 1080 }`):
+Capture via Playwright / Chromium (`channel: 'chromium'`, `headless: true`, `--enable-unsafe-webgpu`, `deviceScaleFactor: 1`, `viewport: { width: 1920, height: 1080 }`):
+- **Important WebGPU Playwright gotcha:** Always launch with **`channel: 'chromium'`** (the full Chromium binary, not Playwright's stripped headless shell) so hardware WebGPU adapter initialization succeeds on try #1.
+- **Three.js TSL InstancedMesh migration gotcha:** When porting custom WebGL `#include <project_vertex>` billboard/instanced shaders to Three.js WebGPU TSL, use `material.vertexNode` (not `positionNode`) — `positionNode` runs before `InstanceNode` and can double-multiply `instanceMatrix`.
 - Wait for `window.__GAUNTLET_READY === true`.
 - Screenshot the canvas (`page.locator("canvas").screenshot({ path })`).
 - Always shut down the Vite dev/preview server immediately afterward.

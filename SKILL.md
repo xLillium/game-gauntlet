@@ -64,6 +64,7 @@ Parse the user's invocation into one of five modes:
 
 ### `run [N]` (Executing or Launching a Cycle)
 - Read `<privateDir>/gauntlet.json`, `gauntlet-prompt.md`, `STATE.md`, `LESSONS.md`, and `craft-roadmap.md`.
+- **Fresh-thread rule (zero context bloat):** If `$game-gauntlet run` is invoked inside a non-fresh thread (for example right after `$game-gauntlet bootstrap`, Cycle #0 setup, or prior debugging/discussion), **always launch Cycle `#N` in a brand-new top-level thread** via `t3_thread_launch` on `t3ProjectId` (`title: "<Game Name> Gauntlet — Cycle #<N>"`, `runtimeMode: "full-access"`, `interactionMode: "default"`) and return its link — do **not** run Cycle #1 inside the bootstrap thread. Execute in-place only when already inside a fresh dedicated Cycle thread.
 - Follow the 5-stage relay protocol in [references/cycle-runbook.md](references/cycle-runbook.md) (Stage 0 Pre-flight → Stage 1 Scout & Pick → Stage 2 Worktree Build → Stage 3 Blind Judge + Optional 1-Shot Polish → Stage 4 Archive/Merge/Release/Lessons → Stage 5 Zero-Idle Baton Handoff).
 - Respect all three Stage 5 safety brakes: `STOP_GAUNTLET` present, `consecutiveFailures >= maxConsecutiveFailures`, or any provider quota/rate-limit error.
 

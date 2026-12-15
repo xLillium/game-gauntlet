@@ -168,9 +168,27 @@ def build_config(args: argparse.Namespace) -> dict:
         pick("privateDir", args.private_dir, str(Path.home() / ".t3" / "private" / slug))
     ).expanduser().resolve()
 
+    capture_cmd = pick(
+        "captureCmd",
+        args.capture_cmd,
+        "# Replace with deterministic 1:1 shot capture command writing before_1..3.png / after_1..3.png",
+    )
+
     forbidden = pick("forbiddenPaths", args.forbidden_paths, ["qa/**"])
     if isinstance(forbidden, str):
         forbidden = [p.strip() for p in forbidden.split(",") if p.strip()]
+    else:
+        forbidden = list(forbidden)
+
+    # Auto-protect any explicit capture script referenced in captureCmd (e.g. scripts/capture-gauntlet.mjs)
+    if isinstance(capture_cmd, str) and not capture_cmd.lstrip().startswith("#"):
+        m_script = re.search(r"(?:^|\s)([A-Za-z0-9_./-]+\.(?:mjs|cjs|js|ts|py|gd|ps1|sh))(?:\s|$)", capture_cmd)
+        if m_script:
+            script_rel = m_script.group(1).replace("\\", "/")
+            if script_rel not in forbidden and not any(
+                f.endswith("/**") and script_rel.startswith(f[:-2]) for f in forbidden
+            ):
+                forbidden.append(script_rel)
 
     hard_bans = pick(
         "hardBans",
@@ -214,11 +232,7 @@ def build_config(args: argparse.Namespace) -> dict:
         "buildCmd": pick("buildCmd", args.build_cmd, "npm run build"),
         "devUrl": pick("devUrl", args.dev_url, "http://127.0.0.1:5189/"),
         "previewUrl": pick("previewUrl", args.preview_url, "http://127.0.0.1:4191/"),
-        "captureCmd": pick(
-            "captureCmd",
-            args.capture_cmd,
-            "# Replace with deterministic 1:1 shot capture command writing before_1..3.png / after_1..3.png",
-        ),
+        "captureCmd": capture_cmd,
         "captureTmpDir": pick("captureTmpDir", args.capture_tmp_dir, "qa/tmp/gauntlet"),
         "forbiddenPaths": forbidden,
         "hardBans": hard_bans,
