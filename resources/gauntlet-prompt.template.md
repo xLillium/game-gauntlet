@@ -15,6 +15,7 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 - `{{PRIVATE_DIR}}\AGENTS.md`
 - `{{PRIVATE_DIR}}\STATE.md`
 - `{{PRIVATE_DIR}}\LESSONS.md` (institutional memory, hard guardrails & cooldown ledger)
+- `{{PRIVATE_DIR}}\STEER.md` (live Creative Director steering: multi-cycle focus themes, bespoke requests & freeze guardrails)
 - `{{PRIVATE_DIR}}\craft-roadmap.md`
 - `{{PRIVATE_DIR}}\gauntlet-prompt.md`
 - `{{PRIVATE_DIR}}\cycles\index.html` (rebuilt via `{{ARCHIVE_SCRIPT}}`)
@@ -27,7 +28,7 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 ### Stage 0 — Pre-flight & Kill-Switch Check (2 min)
 1. **Kill-switch check:** If `{{PRIVATE_DIR}}\STOP_GAUNTLET` exists, stop immediately without launching another cycle.
 2. Check `git status` on `{{DEFAULT_BRANCH}}` in `{{REPO_PATH}}` (must be clean; pull if needed) and verify no lingering dev/preview/capture/DCC GPU job for `{{SLUG}}` is running.
-3. Read `{{PRIVATE_DIR}}\AGENTS.md`, `STATE.md`, `LESSONS.md`, and `craft-roadmap.md`.
+3. Read `{{PRIVATE_DIR}}\AGENTS.md`, `STATE.md`, `LESSONS.md`, `STEER.md` (if present), and `craft-roadmap.md`.
 
 ---
 
@@ -35,11 +36,20 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 1. Boot `{{DEFAULT_BRANCH}}` on `{{DEV_URL}}` and capture fresh live **`{{PRIMARY_RENDERER}}`** views (`captureMode: {{CAPTURE_MODE}}`), then immediately stop that local server.
    - Configured capture recipe: `{{CAPTURE_CMD}}`
 2. Inspect the live frames ruthlessly against target visual/gameplay references and **THE BAR** above.
-3. Respect **`LESSONS.md` cooldowns & root causes:** NEVER repeat a recently failed approach unless you are explicitly solving its logged root cause with a materially stronger design.
-4. Pick **EXACTLY ONE** high-impact, player-visible upgrade — the single biggest gap standing between our current frame and THE BAR — and pair it with **1–3 specific unchecked techniques from `{{PRIVATE_DIR}}\craft-roadmap.md`** using their exact professional craft vocabulary.
+3. **Obey `STEER.md` (Creative Director Priority) & `LESSONS.md` Cooldowns:**
+   - **Active Focus / Theme Directive (multi-cycle):** If `STEER.md` has an active Theme, do **NOT** treat it as a 1-cycle checkbox. Stay on that theme and mine ALL matching sections of `craft-roadmap.md` (`Water`, `Reflections`, `Game Feel`, `Audio`, `VFX & Physics`, etc.) for the highest-impact unchecked 1–3 techniques advancing that goal in this cycle. Respect any `overrideBans` noted on the theme.
+   - **Bespoke Requests:** If `STEER.md` has an unchecked Bespoke Request (something not in `craft-roadmap.md`) and no higher-priority active theme blocks it, scope 1 clean slice toward that deliverable.
+   - **Freeze / Taste Guardrails:** Never alter systems listed under `Freeze / Taste Guardrails` in `STEER.md`.
+   - **Cooldowns:** NEVER repeat a recently failed approach from `LESSONS.md` unless you are explicitly solving its logged root cause with a materially stronger design.
+4. Pick **EXACTLY ONE** high-impact, player-visible upgrade — honoring `STEER.md` first, else the single biggest gap standing between our current build and THE BAR — and pair it with **1–3 specific unchecked techniques from `{{PRIVATE_DIR}}\craft-roadmap.md`** using their exact professional craft vocabulary (or the active Bespoke Request).
+   - **Select the lightest accurate Gate Mode for this cycle's pillar:**
+     - `still-views` *(default for visuals/lighting/materials/water/world)*: 2–3 pixel-locked `{{PRIMARY_RENDERER}}` PNGs (`before_1..3.png`).
+     - `motion-clip` *(for game feel, camera lag/FOV/shake, physics/suspension, hitstop, VFX, animation)*: 1 deterministic `5–6 s` `720p@30fps` scripted clip (`before_clip.webm` / `.mp4`) replaying a fixed input sequence + compact `before_telemetry.json` (<= 30 lines: input latency, physics/slip/hitstop stats, FPS p99).
+     - `audio-tap` *(for engine sound, footsteps, spatial audio, reverb, Doppler, SFX/music)*: 1 deterministic `6–8 s` `.wav` clip (`before_audio.wav`) tapped headlessly from `AudioContext` (`MediaStreamDestination` + `--autoplay-policy=no-user-gesture-required`) + `before_audio_stats.json` (RMS, peak dBFS, clipping count, trigger timings).
+     - `playtest-verify` *(for core gameplay loops, AI, controls, UI flow)*: deterministic Playwright bot playtest (`before_scorecard.json`: reachability, 0 softlocks, AI/gameplay invariants, FPS p99) + 1 short `5 s` clip + 1–2 visual-regression guard PNGs.
    - **Hard bans:**
 {{HARD_BANS_BULLETS}}
-5. Save 2–3 clean, deterministic **`{{PRIMARY_RENDERER}}`** BEFORE frames of the exact target viewpoints (or 3-frame `action-strip` bursts if `captureMode == action-strip`) to `{{CAPTURE_TMP_DIR}}/before_1.png` ... (record exact camera coordinates / URLs / seed so AFTER matches 1:1 pixel-for-pixel). Delete any extra scouting captures outside `{{CAPTURE_TMP_DIR}}/` and ensure zero local servers remain running before Stage 2.
+5. Capture the deterministic **BEFORE** artifacts for the chosen Gate Mode into `{{CAPTURE_TMP_DIR}}/` (recording exact camera coordinates / URLs / scripted input sequence / seed so AFTER matches 1:1). Delete any extra scouting captures outside `{{CAPTURE_TMP_DIR}}/` and ensure zero local servers remain running before Stage 2.
 
 ---
 
@@ -50,7 +60,7 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 2. Give the Builder a **maximum-ambition, studio-grade** contract:
    - **THE BAR:** Quote THE BAR verbatim. Reject flat shortcuts, plastic shaders, or prototype compromises. Make the before-and-after difference unmistakable.
    - **Goal & Exact Craft Vocabulary:** State the single player-visible upgrade + the exact 1–3 named techniques from `craft-roadmap.md` + concrete visual/mechanical references. (Never ask Builder to touch private ops files.)
-   - **Injected Guardrails (from `LESSONS.md`):** Paste the 3–5 most relevant `Hard Guardrails` & `Reusable Proven Patterns` directly into the brief (~150 tokens) so Builder never repeats past mistakes.
+   - **Injected Guardrails (from `LESSONS.md` & `STEER.md`):** Paste the 3–5 most relevant `Hard Guardrails` & `Reusable Proven Patterns` from `LESSONS.md` plus any active `Freeze / Taste Guardrails` from `STEER.md` directly into the brief (~150 tokens) so Builder never repeats past mistakes or breaks frozen areas.
    - **Wall-clock budget:** **{{BUILDER_CAP_MIN}} minutes max** (stop early once DONE MEANS hits the bar cleanly).
    - **OWNS / MUST NOT TOUCH:** List exact owned source/asset files. Explicitly include: **MUST NOT TOUCH {{FORBIDDEN_PATHS}}.**
    - **Hard technical bar:** **`{{PRIMARY_RENDERER}}`-only** for all visual evolution, shaders, and captures (do NOT waste turns evolving frozen fallback backends; just keep existing tests passing). Preserve target performance budget (`{{PERFORMANCE_BUDGET}}`) and keep `{{TEST_CMD}}` + `{{BUILD_CMD}}` green.
@@ -60,10 +70,10 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 ---
 
 ### Stage 3 — Capture AFTER, Recalibrated Blind Judge & 1-Shot Polish Band (5–15 min)
-1. In Builder's worktree, verify `{{TEST_CMD}}` and `{{BUILD_CMD}}` pass. Serve the built output on `{{PREVIEW_URL}}`, capture the **exact same 2–3 `{{PRIMARY_RENDERER}}` viewpoints** (1:1 camera/seed match) to `{{CAPTURE_TMP_DIR}}/after_1.png` ..., and **immediately stop the preview server**.
+1. In Builder's worktree, verify `{{TEST_CMD}}` and `{{BUILD_CMD}}` pass. Serve the built output on `{{PREVIEW_URL}}`, capture the **exact same 1:1 AFTER artifacts** for this cycle's Gate Mode (`still-views` `after_1..3.png`, `motion-clip` `after_clip.*` + telemetry, `audio-tap` `after_audio.wav` + stats, or `playtest-verify` scorecard + clip + regression stills), and **immediately stop the preview server**.
 2. Call `delegate_task` to spawn a **fresh Blind Judge** (`providerInstanceId: "{{DIRECTOR_PROVIDER}}"`, `model: "{{DIRECTOR_MODEL}}"`, `options: [{ "id": "thought_level", "value": "{{DIRECTOR_THOUGHT_LEVEL}}" }]`, no worktree needed):
-   - **Strict Blind Protocol:** Do **NOT** reveal which images are Before vs After, and do **NOT** pass Builder's chat, claims, or numeric metrics.
-   - Randomly assign Before and After to `Candidate A` and `Candidate B` (you keep the key), pass both matched image sets (plus reference images if available), and ask the judge to grade **this focused pass on its own craft merits** (do NOT penalize a single-pillar pass for not rewriting unrelated pillars in the same cycle):
+   - **Strict Blind Protocol:** Do **NOT** reveal which artifacts are Before vs After, and do **NOT** pass Builder's chat, diff stats, or self-reported claims.
+   - Randomly assign Before and After to `Candidate A` and `Candidate B` (copied to anonymized filenames, you keep the key). Instruct the judge to inspect them natively via `read_file` (images for `still-views`, video clips + anonymized telemetry A/B for `motion-clip`, `.wav` files + anonymized RMS/clipping stats for `audio-tap`, or playtest clip + anonymized scorecard + regression stills for `playtest-verify`) and grade **this focused pass on its own craft merits**:
      1. `WINNER`: `Candidate A` | `Candidate B` | `TIE` — which looks unmistakably better, more cohesive, tactile, and closer to studio craft in live play.
      2. `SCORE` (**1 to 10** — calibrated for iterative studio craft):
         - `1–4` = worse, visual regression, broken/artificial slop, or negligible/indistinguishable
@@ -92,10 +102,11 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 #### Step 4.0 — Record Visual Archive (MANDATORY ON EVERY CYCLE — PASS, MERGED, OR FAIL)
 Before deleting `{{CAPTURE_TMP_DIR}}/`, ALWAYS archive the matched BEFORE/AFTER frames and Blind Judge verdict into the private visual comparator gallery:
 1. Write `{{CAPTURE_TMP_DIR}}/manifest.json` with:
-   `{ "cycle": <N>, "title": "<short evocative title>", "verdict": "PASS_RELEASED|PASS_MERGED|POLISH_PASS|FAIL|HARD_FAIL", "score": "<X/10>", "winner": "AFTER|BEFORE|TIE", "defects": "NONE|...", "releaseTag": "<vX.Y.Z or empty>", "branch": "<branch @ short-sha>", "summary": "<1-2 sentence verdict summary>", "views": [{ "label": "1 · <View>", "before": "<abs path before_1.png>", "after": "<abs path after_1.png>", "win": "<what improved>", "caveat": "<trade-offs / gate notes>" }, ...] }`
+   `{ "cycle": <N>, "title": "<short evocative title>", "gateMode": "still-views|motion-clip|audio-tap|playtest-verify", "verdict": "PASS_RELEASED|PASS_MERGED|POLISH_PASS|FAIL|HARD_FAIL", "score": "<X/10>", "winner": "AFTER|BEFORE|TIE", "defects": "NONE|...", "releaseTag": "<vX.Y.Z or empty>", "branch": "<branch @ short-sha>", "summary": "<1-2 sentence verdict summary>", "views": [{ "label": "1 · <View>", "before": "<abs path before_1.png>", "after": "<abs path after_1.png>", "win": "<what improved>", "caveat": "<trade-offs / gate notes>" }], "media": [{ "type": "video|audio", "label": "<Clip Label>", "before": "<abs path before_clip.webm|before_audio.wav>", "after": "<abs path after_clip.webm|after_audio.wav>", "win": "<what improved>", "caveat": "<notes>" }] }` (omit `media` on pure `still-views` cycles; `views` may be empty on pure `audio-tap` cycles).
 2. Run:
    `python "{{ARCHIVE_SCRIPT}}" --private-dir "{{PRIVATE_DIR}}" --manifest "{{CAPTURE_TMP_DIR}}/manifest.json"`
-   This saves compressed JPEGs to `{{PRIVATE_DIR}}\cycles\cycle-<N>\`, generates `compare.html`, rebuilds `{{PRIVATE_DIR}}\cycles\index.html`, and automatically deploys `cycles/` to Vercel if linked.
+   This saves compressed JPEGs (and any matched video/audio Before/After clips) to `{{PRIVATE_DIR}}\cycles\cycle-<N>\`, generates `compare.html`, rebuilds `{{PRIVATE_DIR}}\cycles\index.html`, and automatically deploys `cycles/` to Vercel if linked.
+3. **Update `STEER.md` (when steered):** Increment `cyclesSpent` on any active Theme; mark a Theme `SATISFIED` (moving it to History) ONLY if `maxCycles` is reached OR the Blind Judge confirmed the theme now hits studio bar (`>= 8/10` with zero major gaps left in that theme). Check `[x]` on a Bespoke Request ONLY when its complete deliverable passes and merges.
 
 #### Step 4.1 — Route by Final Verdict
 Check `mergesSinceRelease` in `{{PRIVATE_DIR}}\STATE.md`. Release mode is **`{{RELEASE_MODE}}`** (auto-cut release every `{{RELEASE_EVERY_N_MERGES}}` compounding merges).

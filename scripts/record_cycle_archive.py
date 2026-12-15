@@ -16,7 +16,9 @@ import argparse
 import base64
 import html
 import json
+import mimetypes
 import os
+import shutil
 import subprocess
 import sys
 from datetime import datetime, timezone
@@ -135,9 +137,33 @@ def build_gallery_html(
                 "win": v.get("win", ""),
                 "caveat": v.get("caveat", ""),
             })
+        media_out = []
+        for md in c.get("media", []):
+            b_rel = f"{c['_dir']}/{md['beforeFile']}"
+            a_rel = f"{c['_dir']}/{md['afterFile']}"
+            mtype = (md.get("type") or "video").lower()
+            if embed_base64:
+                b_path = c_dir / md["beforeFile"]
+                a_path = c_dir / md["afterFile"]
+                b_mime = mimetypes.guess_type(b_path.name)[0] or ("audio/wav" if mtype == "audio" else "video/webm")
+                a_mime = mimetypes.guess_type(a_path.name)[0] or ("audio/wav" if mtype == "audio" else "video/webm")
+                b_src = f"data:{b_mime};base64," + base64.b64encode(b_path.read_bytes()).decode("ascii")
+                a_src = f"data:{a_mime};base64," + base64.b64encode(a_path.read_bytes()).decode("ascii")
+            else:
+                b_src = b_rel
+                a_src = a_rel
+            media_out.append({
+                "type": mtype,
+                "label": md.get("label", "Clip"),
+                "before": b_src,
+                "after": a_src,
+                "win": md.get("win", ""),
+                "caveat": md.get("caveat", ""),
+            })
         payload.append({
             "cycle": c.get("cycle"),
             "title": c.get("title", f"Cycle #{c.get('cycle')}"),
+            "gateMode": c.get("gateMode") or "still-views",
             "verdict": c.get("verdict", "FAIL"),
             "score": c.get("score", "?/10"),
             "winner": c.get("winner", "?"),
@@ -147,6 +173,7 @@ def build_gallery_html(
             "timestamp": c.get("timestamp") or "",
             "summary": c.get("summary") or "",
             "views": views_out,
+            "media": media_out,
         })
 
     data_json = json.dumps(payload, ensure_ascii=False).replace("</script>", "<\\/script>")
@@ -406,10 +433,23 @@ def build_gallery_html(
   .note-title.caveat {{ color: #f5a962; }}
   .note-body {{ color: #ccc8de; }}
   .empty {{ padding: 48px 16px; text-align: center; color: #9c95b8; font-size: 13px; }}
+  .media-section {{ margin-top: 12px; display: none; flex-direction: column; gap: 10px; }}
+  .media-card {{ background: #181523; border: 1px solid #2b2640; border-radius: 10px; padding: 10px 12px; }}
+  .media-head {{ display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }}
+  .media-title {{ font-size: 12.5px; font-weight: 700; color: #f0eef8; }}
+  .media-sync-btn {{ background: #2b2442; border: 1px solid #8b74ff; color: #fff; font-size: 11px; font-weight: 600; padding: 4px 9px; border-radius: 6px; cursor: pointer; }}
+  .media-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }}
+  .media-col {{ background: #12101a; border: 1px solid #2e2942; border-radius: 8px; padding: 8px; }}
+  .media-col-lbl {{ font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }}
+  .media-col-lbl.before {{ color: #f5c26b; }}
+  .media-col-lbl.after {{ color: #4de3c1; }}
+  .media-col video {{ width: 100%; border-radius: 6px; display: block; background: #000; }}
+  .media-col audio {{ width: 100%; display: block; }}
+  .media-notes {{ margin-top: 8px; font-size: 11.5px; color: #ccc8de; line-height: 1.4; }}
 
   @media (max-width: 600px) {{
     body {{ padding: 10px; }}
-    .notes, .sbs-grid {{ grid-template-columns: 1fr; }}
+    .notes, .sbs-grid, .media-grid {{ grid-template-columns: 1fr; }}
     .handle {{ width: 42px; height: 42px; font-size: 16px; }}
     .cycle-pill {{ font-size: 11px; padding: 6px 9px; }}
   }}
@@ -461,7 +501,7 @@ def build_gallery_html(
     </div>
   </div>
 
-  <div class="notes">
+  <div class="notes" id="notesBox">
     <div class="note-card">
       <div class="note-title win">What Improved</div>
       <div class="note-body" id="noteWin"></div>
@@ -471,6 +511,8 @@ def build_gallery_html(
       <div class="note-body" id="noteCaveat"></div>
     </div>
   </div>
+
+  <div class="media-section" id="mediaSection"></div>
 </div>
 
 <script>
@@ -500,6 +542,9 @@ def build_gallery_html(
   const hint = document.getElementById("hint");
   const noteWin = document.getElementById("noteWin");
   const noteCaveat = document.getElementById("noteCaveat");
+  const toolbarEl = document.querySelector(".toolbar");
+  const notesBox = document.getElementById("notesBox");
+  const mediaSection = document.getElementById("mediaSection");
 
   function esc(s) {{
     return String(s ?? "").replace(/[&<>"']/g, m => ({{"&":"&amp;","<":"&lt;",">":"&gt;","\\"":"&quot;","'":"&#39;"}}[m]));
@@ -537,6 +582,7 @@ def build_gallery_html(
       `<span class="meta-kv">Winner: <strong>${{esc(c.winner)}}</strong></span>`,
       `<span class="meta-kv">Defects: <strong>${{esc(c.defects)}}</strong></span>`,
     ];
+    if (c.gateMode && c.gateMode !== "still-views") parts.push(`<span class="meta-kv">Gate: <strong>${{esc(c.gateMode)}}</strong></span>`);
     if (c.releaseTag) parts.push(`<span class="meta-kv">Release: <strong>${{esc(c.releaseTag)}}</strong></span>`);
     if (c.branch) parts.push(`<span class="meta-kv">Branch/Commit: <strong>${{esc(c.branch)}}</strong></span>`);
     if (c.summary) parts.push(`<div class="meta-summary">${{esc(c.summary)}}</div>`);
@@ -606,8 +652,62 @@ def build_gallery_html(
     }}
   }}
 
+  function renderMedia(c) {{
+    mediaSection.innerHTML = "";
+    const items = c.media || [];
+    if (!items.length) {{
+      mediaSection.style.display = "none";
+      return;
+    }}
+    mediaSection.style.display = "flex";
+    items.forEach((m, idx) => {{
+      const card = document.createElement("div");
+      card.className = "media-card";
+      const isAudio = m.type === "audio";
+      const tag = isAudio ? "audio" : "video";
+      const extra = isAudio ? 'controls preload="metadata"' : 'controls playsinline loop muted preload="metadata"';
+      const idB = `m_b_${{c.cycle}}_${{idx}}`;
+      const idA = `m_a_${{c.cycle}}_${{idx}}`;
+      const noteBits = [];
+      if (m.win) noteBits.push(`<strong style="color:#4de3c1">Improved:</strong> ${{esc(m.win)}}`);
+      if (m.caveat) noteBits.push(`<strong style="color:#f5a962">Notes:</strong> ${{esc(m.caveat)}}`);
+      card.innerHTML = `
+        <div class="media-head">
+          <div class="media-title">${{esc(m.label)}} (${{isAudio ? "Audio A/B" : "Motion Clip A/B"}})</div>
+          ${{isAudio ? "" : `<button class="media-sync-btn" data-b="${{idB}}" data-a="${{idA}}">Play Both Synced</button>`}}
+        </div>
+        <div class="media-grid">
+          <div class="media-col">
+            <div class="media-col-lbl before">BEFORE</div>
+            <${{tag}} id="${{idB}}" src="${{m.before}}" ${{extra}}></${{tag}}>
+          </div>
+          <div class="media-col">
+            <div class="media-col-lbl after">AFTER · Cycle #${{esc(c.cycle)}}</div>
+            <${{tag}} id="${{idA}}" src="${{m.after}}" ${{extra}}></${{tag}}>
+          </div>
+        </div>
+        ${{noteBits.length ? `<div class="media-notes">${{noteBits.join(" &nbsp;&middot;&nbsp; ")}}</div>` : ""}}
+      `;
+      mediaSection.appendChild(card);
+    }});
+    mediaSection.querySelectorAll(".media-sync-btn").forEach(btn => {{
+      btn.onclick = () => {{
+        const vb = document.getElementById(btn.dataset.b);
+        const va = document.getElementById(btn.dataset.a);
+        if (!vb || !va) return;
+        vb.currentTime = 0; va.currentTime = 0;
+        vb.play().catch(() => {{}}); va.play().catch(() => {{}});
+      }};
+    }});
+  }}
+
   function syncView() {{
     const c = CYCLES[curCycleIdx];
+    const hasViews = (c.views || []).length > 0;
+    toolbarEl.style.display = hasViews ? "flex" : "none";
+    stageWrap.style.display = hasViews ? "block" : "none";
+    notesBox.style.display = hasViews ? "grid" : "none";
+    if (!hasViews) return;
     const v = c.views[curViewIdx];
     if (!v) return;
     imgBefore.src = v.before;
@@ -629,6 +729,7 @@ def build_gallery_html(
     renderCycles();
     renderMeta(c);
     syncView();
+    renderMedia(c);
   }}
 
   document.querySelectorAll(".mode-btn").forEach(btn => {{
@@ -681,7 +782,7 @@ def record_manifest(
     ensure_robots_txt(cycles_dir)
 
     saved_views = []
-    for idx, v in enumerate(m["views"], start=1):
+    for idx, v in enumerate(m.get("views") or [], start=1):
         before_dst = c_dir / f"before_{idx}.jpg"
         after_dst = c_dir / f"after_{idx}.jpg"
         save_compressed_jpeg(Path(v["before"]), before_dst, max_width=max_width, quality=quality)
@@ -694,9 +795,34 @@ def record_manifest(
             "caveat": v.get("caveat", ""),
         })
 
+    saved_media = []
+    for idx, md in enumerate(m.get("media") or [], start=1):
+        mtype = (md.get("type") or "video").lower()
+        b_src = Path(md["before"])
+        a_src = Path(md["after"])
+        if not b_src.is_file():
+            raise FileNotFoundError(f"Before media file not found: {b_src}")
+        if not a_src.is_file():
+            raise FileNotFoundError(f"After media file not found: {a_src}")
+        b_ext = b_src.suffix or (".wav" if mtype == "audio" else ".webm")
+        a_ext = a_src.suffix or (".wav" if mtype == "audio" else ".webm")
+        before_dst = c_dir / f"before_{mtype}_{idx}{b_ext}"
+        after_dst = c_dir / f"after_{mtype}_{idx}{a_ext}"
+        shutil.copy2(b_src, before_dst)
+        shutil.copy2(a_src, after_dst)
+        saved_media.append({
+            "type": mtype,
+            "label": md.get("label", f"{mtype.title()} {idx}"),
+            "beforeFile": before_dst.name,
+            "afterFile": after_dst.name,
+            "win": md.get("win", ""),
+            "caveat": md.get("caveat", ""),
+        })
+
     meta = {
         "cycle": cycle_num,
         "title": m["title"],
+        "gateMode": m.get("gateMode", "still-views"),
         "verdict": m["verdict"],
         "score": m["score"],
         "winner": m.get("winner", "AFTER"),
@@ -706,6 +832,7 @@ def record_manifest(
         "timestamp": m.get("timestamp") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "summary": m.get("summary", ""),
         "views": saved_views,
+        "media": saved_media,
     }
     (c_dir / "meta.json").write_text(json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 

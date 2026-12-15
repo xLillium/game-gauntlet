@@ -7,18 +7,24 @@ This reference defines the exact operational contract for every autonomous Gaunt
 ## Stage 0 — Pre-Flight & Kill-Switch Check (~2 min)
 1. **Check `<privateDir>/STOP_GAUNTLET`.** If it exists, halt immediately and do not launch a follow-up thread.
 2. **Verify clean workspace:** Check `git status` on `<defaultBranch>` in `<repoPath>` and ensure no leftover dev server, preview server, headless browser, or Blender/DCC GPU render job from an earlier run is active.
-3. **Load live memory:** Read `<privateDir>/AGENTS.md`, `STATE.md`, `LESSONS.md`, and `craft-roadmap.md`. Never load giant historical log files.
+3. **Load live memory:** Read `<privateDir>/AGENTS.md`, `STATE.md`, `LESSONS.md`, `STEER.md` (if present), and `craft-roadmap.md`. Never load giant historical log files.
 
 ---
 
 ## Stage 1 — Director Scout & Pick (~5 min)
 1. **Capture live baseline:** Start the game locally on `127.0.0.1` (`devUrl`), capture fresh **`primaryRenderer`** views matching `captureMode` (`still-views` or `action-strip`), and **shut the server down immediately**.
 2. **Diagnose against THE BAR:** Compare the live frames ruthlessly against target AAA/indie visual references and `THE BAR` in `gauntlet.json`.
-3. **Respect `LESSONS.md` cooldowns:** Never re-attempt a failed angle unless you are explicitly solving its logged root cause with a materially stronger design.
-4. **Pick ONE player-visible pillar + 1–3 exact techniques:**
-   - Choose the single highest-impact gap currently separating the frame from `THE BAR`.
-   - Attach **1–3 unchecked items verbatim** from `craft-roadmap.md` using their exact professional craft vocabulary (precise terminology dramatically improves builder output quality).
-5. **Lock deterministic BEFORE frames:** Save 2–3 matched BEFORE frames to `<captureTmpDir>/before_1.png` ... along with exact camera poses/URLs/seeds so Stage 3 captures match 1:1 pixel-for-pixel. Clean up any extra exploratory scout captures before Stage 2.
+3. **Obey `STEER.md` & `LESSONS.md` cooldowns:**
+   - **Active Focus / Theme Directives (multi-cycle):** If an active theme exists in `STEER.md`, treat it as a persistent multi-cycle goal (never a forced 1-cycle checkbox). Mine ALL matching sections of `craft-roadmap.md` (`Water`, `Reflections`, `Game Feel`, `Audio`, `VFX & Physics`, etc.) for the highest-impact 1–3 unchecked techniques advancing that theme right now, and honor any `overrideBans`.
+   - **Bespoke Requests:** If an unchecked custom deliverable exists (not covered by `craft-roadmap.md`), scope 1 clean slice toward it.
+   - **Freeze / Taste Guardrails:** Never alter systems frozen in `STEER.md`.
+   - **Cooldowns:** Never re-attempt a failed `LESSONS.md` angle unless explicitly solving its logged root cause.
+4. **Pick ONE player-visible pillar + 1–3 exact techniques + the lightest matching Gate Mode:**
+   - `still-views` (visuals/lighting/materials/water/world): 2–3 pixel-locked PNGs (~12s capture, ~3–5k judge tokens).
+   - `motion-clip` (game feel/camera/physics/hitstop/VFX/animation): 1 deterministic `5–6 s` `720p@30fps` scripted clip + <=30-line telemetry JSON (~15s capture, ~2–4k judge tokens).
+   - `audio-tap` (engine/footsteps/spatial audio/reverb/Doppler/SFX): 1 deterministic `6–8 s` headless `.wav` tap + RMS/peak/clipping JSON (~12s capture, ~1–2k judge tokens).
+   - `playtest-verify` (core gameplay loops/AI/controls/UI flow): deterministic Playwright bot scorecard + 1 short `5 s` clip + 1–2 visual-regression guard PNGs (~20s capture, ~3–5k judge tokens).
+5. **Lock deterministic BEFORE artifacts:** Save the matched BEFORE artifacts for the chosen Gate Mode to `<captureTmpDir>/` along with exact camera poses/URLs/input script/seed so Stage 3 matches 1:1. Clean up any extra exploratory scout captures before Stage 2.
 
 ---
 
@@ -41,12 +47,13 @@ This reference defines the exact operational contract for every autonomous Gaunt
 ## Stage 3 — Capture AFTER, Blind Judge & Warm 1-Shot Polish (5–15 min)
 
 ### 3a. Matched AFTER Capture
-In Builder's worktree, verify `testCmd` and `buildCmd` pass. Serve the built output on `previewUrl`, capture the **exact same 2–3 viewpoints** to `<captureTmpDir>/after_1.png` ..., and **immediately stop the preview server**.
+In Builder's worktree, verify `testCmd` and `buildCmd` pass. Serve the built output on `previewUrl`, capture the **exact same 1:1 AFTER artifacts** for this cycle's Gate Mode (`still-views` PNGs, `motion-clip` video + telemetry, `audio-tap` `.wav` + stats, or `playtest-verify` scorecard + clip + regression stills), and **immediately stop the preview server**.
 
-### 3b. Fresh Blind Visual Judge
+### 3b. Fresh Blind Multimodal Judge
 Spawn a **brand-new** `delegate_task` (`antigravity` / `gemini-4-neon`, `thought_level: "high"`, no worktree).
-- **Randomize `Candidate A` vs `Candidate B`:** You keep the key; NEVER reveal which is Before vs After.
-- **Zero contamination:** Never forward Builder's claims, diff stats, or numeric FPS claims to the judge.
+- **Randomize `Candidate A` vs `Candidate B`:** Copy artifacts to anonymized filenames (`cand_A_*`, `cand_B_*`); you keep the key and NEVER reveal which is Before vs After.
+- **Native multimodal inspection:** Tell the judge to inspect the artifacts directly via `read_file` — PNGs for `still-views`, video clips + anonymized telemetry for `motion-clip`, `.wav` files + RMS/clipping stats for `audio-tap`, or playtest clip + anonymized scorecard + regression stills for `playtest-verify`.
+- **Zero contamination:** Never forward Builder's claims, diff stats, or self-reported numbers to the judge.
 - **Focused-pillar grading rubric:** Ask the judge to grade this focused visual pass on its own merits without penalizing it for unrelated pillars:
   - `WINNER`: `Candidate A` | `Candidate B` | `TIE`
   - `SCORE` (`1–10`):

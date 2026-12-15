@@ -21,9 +21,10 @@ You are the **Game Gauntlet Director** — orchestrating bounded, anti-slop, cro
 
 ## 0. Modes (Classify First)
 
-Parse the user's invocation into one of five modes:
-- **`bootstrap`** — Initialize a new game repo for the Gauntlet (`gauntlet.json`, private ops dir, roadmap preset, `.git/info/exclude`, optional private GitHub repo + Vercel mobile gallery, and Cycle #0 capture check).
+Parse the user's invocation into one of six modes:
+- **`bootstrap`** — Initialize a new game repo for the Gauntlet (`gauntlet.json`, private ops dir, `STEER.md`, roadmap preset, `.git/info/exclude`, optional private GitHub repo + Vercel mobile gallery, and Cycle #0 capture check).
 - **`run [N]`** — Execute Cycle `#N` (or launch Cycle `#1` via `t3_thread_launch`) following the game's private `gauntlet-prompt.md` and [references/cycle-runbook.md](references/cycle-runbook.md).
+- **`steer "<instruction>"`** — Update `<privateDir>/STEER.md` without interrupting the in-flight cycle: routes broad focus goals to **Active Focus / Theme Directives** (multi-cycle, mining matching sections of `craft-roadmap.md`), custom deliverables not in the checklist to **Bespoke Requests**, and do-not-touch tastes to **Freeze / Taste Guardrails**.
 - **`audit`** — Run `scripts/audit_gauntlet.py` to generate a morning forensic report (cycle pass rate, Codex + Antigravity spend, compactions, 7-day quota rhythm, repo/worktree/salvage hygiene, optional HTML dashboard).
 - **`stop` / `resume`** — Pause safely between cycles by creating `<privateDir>/STOP_GAUNTLET` (or resume by removing it and launching the next cycle).
 - **`salvage [branch]`** — Inspect `salvage/cycle-*` branches, show archived `cycles/cycle-N/compare.html`, fix the 1–2 localized defects on a clean rebase onto the default branch, verify live frames, and ship.
@@ -32,7 +33,7 @@ Parse the user's invocation into one of five modes:
 
 ## 1. Core Doctrine (Non-Negotiable)
 
-1. **Cross-family separation:** The Builder (`codex` / `gpt-6.3-astra` `high`, `serviceTier: default`, isolated `worktree`) NEVER judges its own output. A brand-new **Blind Judge** (`antigravity` / `gemini-4-neon` `high`) receives randomized `Candidate A` / `Candidate B` matched frames with zero builder prose or metrics.
+1. **Cross-family separation & 4-gate multimodality:** The Builder (`codex` / `gpt-6.3-astra` `high`, `serviceTier: default`, isolated `worktree`) NEVER judges its own output. A brand-new **Blind Judge** (`antigravity` / `gemini-4-neon` `high`) evaluates randomized `Candidate A` / `Candidate B` artifacts natively via `read_file` using the lightest gate that proves the cycle's pillar: `still-views` (visuals), `motion-clip` (5–6s `720p` video + telemetry for game feel/camera/physics/VFX), `audio-tap` (6–8s headless `.wav` + RMS/clipping stats for audio), or `playtest-verify` (deterministic Playwright scorecard + short regression clip for gameplay/AI/UX).
 2. **Strict private ops separation:** All prompts, roadmaps, `STATE.md`, `LESSONS.md`, and `cycles/` live strictly outside the game repo in `~/.t3/private/<slug>/` (never committed to public game history; guarded via `.git/info/exclude`).
 3. **3-Tier Recalibrated Gate + Warm 1-Shot Polish:**
    - `PASS_RELEASED`: `AFTER` wins + `>= 7/10` + 0 unfixed defects → merge & cut release.
@@ -67,6 +68,14 @@ Parse the user's invocation into one of five modes:
 - **Fresh-thread rule (zero context bloat):** If `$game-gauntlet run` is invoked inside a non-fresh thread (for example right after `$game-gauntlet bootstrap`, Cycle #0 setup, or prior debugging/discussion), **always launch Cycle `#N` in a brand-new top-level thread** via `t3_thread_launch` on `t3ProjectId` (`title: "<Game Name> Gauntlet — Cycle #<N>"`, `runtimeMode: "full-access"`, `interactionMode: "default"`) and return its link — do **not** run Cycle #1 inside the bootstrap thread. Execute in-place only when already inside a fresh dedicated Cycle thread.
 - Follow the 5-stage relay protocol in [references/cycle-runbook.md](references/cycle-runbook.md) (Stage 0 Pre-flight → Stage 1 Scout & Pick → Stage 2 Worktree Build → Stage 3 Blind Judge + Optional 1-Shot Polish → Stage 4 Archive/Merge/Release/Lessons → Stage 5 Zero-Idle Baton Handoff).
 - Respect all three Stage 5 safety brakes: `STOP_GAUNTLET` present, `consecutiveFailures >= maxConsecutiveFailures`, or any provider quota/rate-limit error.
+
+### `steer "<instruction>"` (Live Steering Between Cycles)
+- Locate `<privateDir>/STEER.md` (never interrupt a running cycle unless the user explicitly asks).
+- Classify the user's steering note cleanly:
+  1. **Broad theme / quality domain** (e.g., *"water is awful, fix it"*, *"focus on driving feel & audio for 3 cycles"*) → write under **`## Active Focus / Theme Directives`** with matching `roadmapSections`, `gateHint` (`still-views` / `motion-clip` / `audio-tap` / `playtest-verify`), optional `maxCycles`, and any `overrideBans`. Stage 1 will keep mining `craft-roadmap.md` across multiple cycles until satisfied.
+  2. **Specific bespoke deliverable NOT covered by `craft-roadmap.md`** (e.g., *"add a new car"*, *"add a timed hillclimb mode"*) → add as an unchecked item under **`## Bespoke Requests`**.
+  3. **Do-not-touch preference** (e.g., *"leave the sky alone"*) → add under **`## Freeze / Taste Guardrails`**.
+- Commit & push `<privateDir>/STEER.md` (if git-backed) so the very next cycle picks it up in Stage 0.
 
 ### `audit` (Morning Forensic Telemetry & Hygiene)
 - Run:

@@ -20,14 +20,32 @@ Capture **2 to 3 fixed viewpoints** representing distinct lighting or compositio
 
 ---
 
-## Mode B: `action-strip` (Best for Combat VFX, Camera Juice, Hitstop, Animation, 2D/3D Action)
-Static idle frames hide combat feel and VFX. Capture a **3-frame deterministic burst** at fixed simulation ticks (`t = 0.08s`, `t = 0.16s`, `t = 0.32s` after triggering an action) and either:
-- Pass the 3 frames directly as `before_1..3.png` / `after_1..3.png` (`Anticipation`, `Impact`, `Follow-Through`), OR
-- Stitch each 3-frame burst into a horizontal contact strip per view so the Blind Judge evaluates temporal choreography side by side.
+## Mode B: `motion-clip` (Best for Game Feel, Camera Dynamics, Physics, Hitstop, Combat VFX, Animation)
+Static frames hide responsiveness, camera weight, suspension travel, hitstop, and particle choreography. Keep video **short and crisp (`5–6 seconds`, `1280x720 @ 30fps`)** so capture finishes in ~15s and Gemini 4 Neon blind judging stays within ~2–4k tokens.
 
 **Contract:**
-- Fixed timestep (`dt = 1/60`) with seeded RNG.
-- Trigger the exact same scripted input sequence (`window.__gauntletTrigger("heavy_slash")` or CLI replay) on both builds.
+- Replay the **exact same deterministic input script** on both builds (e.g., 1s idle → 2s hard launch/attack → 1.5s sharp corner drift/jump/impact → 1s brake/settle) with fixed timestep (`dt = 1/60`) and seeded RNG.
+- Record via Playwright `recordVideo: { dir, size: { width: 1280, height: 720 } }` (producing `.webm`, or transcode to `.mp4` with `ffmpeg` if desired) AND emit a compact `<= 30`-line telemetry JSON (`inputToResponseMs`, `maxSlipAngle`, `suspensionTravel`, `hitstopFrames`, `cameraLagMs`, `frameTimeP99Ms`).
+- Blind Judge calls `read_file` directly on randomized `cand_A.webm` vs `cand_B.webm` + anonymized telemetry JSON.
+
+---
+
+## Mode C: `audio-tap` (Best for Engine Sound, Footsteps, Surface Transitions, Spatial Reverb, Doppler, SFX/Music)
+Headless Chromium normally mutes audio unless launched with explicit flags and tapped in-page. Capturing a **short `6–8 second` `.wav` clip** directly from the game's `AudioContext` is 100% deterministic, fast (~12s), and costs only **~1–2k tokens** when Gemini 4 Neon listens natively via `read_file`.
+
+**Contract:**
+- Launch Chromium with `channel: 'chromium'`, `args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream']`.
+- Inject a tiny `page.addInitScript` tap on `AudioContext.prototype` (or connect a `ScriptProcessorNode` / `AudioWorklet` / `MediaStreamDestination` tee off `audioCtx.destination`) to capture PCM float samples into a standard `16-bit 44.1kHz WAV` buffer (`before_audio.wav` / `after_audio.wav`) while running a scripted 6–8s gameplay sequence (idle → rev/accelerate → surface transition → impact/brake).
+- Also compute a tiny 10-line stats JSON (`durationSec`, `rmsDb`, `peakDb`, `clippedSamples`, `silenceRatio`, `activeNodeCount`) to catch muted audio (`rmsDb < -60`) or digital clipping (`peakDb >= -0.3`) automatically.
+- Blind Judge calls `read_file` directly on randomized `cand_A.wav` vs `cand_B.wav` + anonymized stats JSON.
+
+---
+
+## Mode D: `playtest-verify` (Best for Core Gameplay Loops, AI/Traffic, Progression, Controls, UI Flow)
+- Run a deterministic Playwright bot script exercising 2–3 core scenarios (e.g., full lap/encounter, edge-case collision, pause/resume/restart) emitting a compact JSON scorecard (`completed`, `softlocks`, `consoleErrors`, `aiStuckEvents`, `goalReachable`, `frameTimeP99Ms`).
+- Pair with **1 short `5 s` clip + 1–2 visual-regression guard PNGs** so the Blind Judge confirms both gameplay/pacing improvement AND zero visual regressions.
+
+*(Legacy `action-strip` — 3 fixed-tick PNGs at `t = 0.08s / 0.16s / 0.32s` — remains supported whenever video recording isn't available.)*
 
 ---
 

@@ -58,7 +58,9 @@ Measured on a real WebGPU open-world driving showcase comparing a traditional 25
 - **Zero Lost Work (`salvage/` Pinning):** If a rejected cycle still had `WINNER == AFTER`, its commit is automatically pinned to `salvage/cycle-<N>-<slug>` before worktree teardown.
 - **Compounding Institutional Memory (`LESSONS.md`):** Every failure and pass feeds concise `Hard Guardrails` (~150 tokens) directly into future builders and enforces cooldowns against repeated mistakes.
 - **Strict Private Ops Separation:** All prompts, roadmaps, `STATE.md`, `LESSONS.md`, and `cycles/` live outside the game repository (`~/.t3/private/<slug>/`) with automatic `.git/info/exclude` protection so your "secret sauce" never leaks into a public game repo.
-- **Mobile-Ready Visual Cycle Archive:** Every cycle (PASS, MERGED, or FAIL) is compressed and compiled into an interactive drag-slider / click-flip / side-by-side HTML viewer (`cycles/index.html`, `touch-action: none`, `robots.txt` `Disallow: /`) with optional zero-touch Vercel deployment.
+- **Live Creative Director Steering (`STEER.md` & `$game-gauntlet steer`):** Steer running loops asynchronously without interrupting the in-flight cycle — drop multi-cycle **Focus Themes** (which mine matching sections of `craft-roadmap.md` across as many cycles as needed), **Bespoke Requests** (for custom features not in the checklist), and **Freeze Guardrails** (protecting areas you already love).
+- **4-Gate Multimodal Blind Judging (Visual + Motion/Feel + Audio + Gameplay):** Stage 1 picks the lightest accurate gate per cycle (`still-views` PNGs, `motion-clip` 5–6s `720p` video + telemetry, `audio-tap` 6–8s headless `.wav` + RMS/clipping stats, or `playtest-verify` bot scorecard + regression clip) and Gemini 4 Neon evaluates randomized A/B images, video, and audio natively via `read_file`.
+- **Mobile-Ready Visual, Video & Audio Cycle Archive:** Every cycle (PASS, MERGED, or FAIL) is archived into an interactive drag-slider / click-flip / side-by-side HTML viewer (`cycles/index.html`, with synced `<video>` and `<audio>` A/B players, `touch-action: none`, `robots.txt` `Disallow: /`) with optional zero-touch Vercel deployment.
 - **Built-in Morning Forensic Audit (`audit_gauntlet.py`):** Scans both Codex `archived_sessions/` & `sessions/` (including exact 7-day `rate_limits` quota progression) plus Antigravity usage cache and git/worktree hygiene, generating terminal tables, JSON, and a standalone dark-mode HTML dashboard.
 - **3 Bundled Craft Roadmaps:**
   - `3d-aaa-graphics.md` — 345 professional 3D lighting, shadow, reflection, ray-tracing, PBR material, geometry, sky, water, foliage, post-processing, animation, VFX, game-feel, audio, world-building, and performance techniques.
@@ -106,14 +108,15 @@ ln -s "$HOME/.gemini/config/skills/game-gauntlet" "$HOME/.agents/skills/game-gau
 
 ---
 
-## Usage (5 Modes)
+## Usage (6 Modes)
 
 `$game-gauntlet` is marked **`MANUAL ONLY`** — it never activates automatically. Invoke it explicitly in T3 Code:
 
 | Command | What It Does |
 |---|---|
-| `$game-gauntlet bootstrap` | Inspects your game repo, runs `init_gauntlet.py` to create `~/.t3/private/<slug>/`, updates `.git/info/exclude`, optionally sets up a private ops repo + mobile Vercel gallery, and verifies Cycle #0 deterministic captures. |
-| `$game-gauntlet run` | Starts or executes the next Gauntlet cycle (Stage 0 → Stage 5 zero-idle relay). |
+| `$game-gauntlet bootstrap` | Inspects your game repo, runs `init_gauntlet.py` to create `~/.t3/private/<slug>/` (including `STEER.md`), updates `.git/info/exclude`, optionally sets up a private ops repo + mobile Vercel gallery, and verifies Cycle #0 deterministic captures. |
+| `$game-gauntlet run` | Starts or executes the next Gauntlet cycle (launches a fresh top-level thread when invoked post-bootstrap; Stage 0 → Stage 5 zero-idle relay). |
+| `$game-gauntlet steer "..."` | Adds a multi-cycle **Focus Theme** (mining `craft-roadmap.md`), a **Bespoke Request**, or a **Freeze Guardrail** into `<privateDir>/STEER.md` so the very next cycle obeys it without interrupting the running cycle. |
 | `$game-gauntlet audit` | Runs `audit_gauntlet.py` for morning telemetry (pass rate, Codex + Antigravity cost, compactions, 7-day quota climb, git/worktree/salvage hygiene) + interactive HTML dashboard. |
 | `$game-gauntlet stop` | Drops `<privateDir>/STOP_GAUNTLET` so any in-flight cycle finishes cleanly and halts before launching `N+1`. |
 | `$game-gauntlet salvage` | Lists `salvage/cycle-*` branches, lets you inspect their archived frames, rebases onto your default branch, fixes the 1–2 localized defects, and ships. |

@@ -40,6 +40,7 @@ EXCLUDE_LINES = [
     "gauntlet-prompt.md",
     "craft-roadmap.md",
     "LESSONS.md",
+    "STEER.md",
 ]
 
 PLACEHOLDER_RE = re.compile(r"\{\{[A-Z0-9_]+\}\}")
@@ -362,6 +363,7 @@ def main() -> None:
         "AGENTS.md": render_template(RESOURCES_DIR / "AGENTS.template.md", variables),
         "STATE.md": render_template(RESOURCES_DIR / "STATE.template.md", variables),
         "LESSONS.md": render_template(RESOURCES_DIR / "LESSONS.template.md", variables),
+        "STEER.md": render_template(RESOURCES_DIR / "STEER.template.md", variables),
         "craft-roadmap.md": load_roadmap_text(cfg["roadmapPreset"], cfg["gameName"], cfg["slug"]),
     }
 
