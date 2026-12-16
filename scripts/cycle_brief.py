@@ -53,10 +53,19 @@ def extract_section(md: str, heading_prefix: str) -> str:
         if ln.startswith("## ") or ln.strip() == "---":
             break
         body.append(ln)
-    # Strip HTML comments
+    # Strip HTML comments and standalone italicized template hint lines `*(...)*`
     joined = "\n".join(body)
     joined = re.sub(r"<!--.*?-->", "", joined, flags=re.S)
-    return joined.strip()
+    clean_lines = [
+        ln for ln in joined.splitlines()
+        if not re.match(r"^\s*\*\([^)]*\)\*\s*$", ln) and not re.match(r"^\s*\*\(.*\)\*\s*$", ln)
+    ]
+    return "\n".join(clean_lines).strip()
+
+
+def _cycle_num(line: str) -> int:
+    m = re.search(r"#(\d+)", line)
+    return int(m.group(1)) if m else -1
 
 
 def rotate_memory(private_dir: Path, keep_state: int = 3, keep_ledger: int = 5) -> list[str]:
@@ -64,7 +73,7 @@ def rotate_memory(private_dir: Path, keep_state: int = 3, keep_ledger: int = 5) 
     arch_dir = private_dir / "archive"
     arch_dir.mkdir(exist_ok=True)
 
-    # 1. Rotate STATE.md cycle bullets beyond keep_state
+    # 1. Rotate STATE.md cycle bullets beyond keep_state (sort descending by cycle # so newest are ALWAYS kept)
     state_p = private_dir / "STATE.md"
     if state_p.is_file():
         lines = state_p.read_text(encoding="utf-8").splitlines()
@@ -79,8 +88,9 @@ def rotate_memory(private_dir: Path, keep_state: int = 3, keep_ledger: int = 5) 
             else:
                 footer.append(ln)
         if len(bullets) > keep_state:
-            keep = bullets[:keep_state]
-            old = bullets[keep_state:]
+            bullets_sorted = sorted(bullets, key=_cycle_num, reverse=True)
+            keep = bullets_sorted[:keep_state]
+            old = bullets_sorted[keep_state:]
             hist_p = arch_dir / "STATE-history.md"
             existing = hist_p.read_text(encoding="utf-8") if hist_p.is_file() else "# STATE History Archive\n\n"
             new_old = [b for b in old if b not in existing]
@@ -92,7 +102,7 @@ def rotate_memory(private_dir: Path, keep_state: int = 3, keep_ledger: int = 5) 
             state_p.write_text("\n".join(rebuilt).rstrip() + "\n", encoding="utf-8")
             actions.append(f"Rotated {len(old)} old STATE.md bullet(s) -> archive/STATE-history.md")
 
-    # 2. Rotate LESSONS.md Attempt Ledger rows beyond keep_ledger
+    # 2. Rotate LESSONS.md Attempt Ledger rows beyond keep_ledger (sort ascending by cycle # so latest rows are kept)
     lessons_p = private_dir / "LESSONS.md"
     if lessons_p.is_file():
         lines = lessons_p.read_text(encoding="utf-8").splitlines()
@@ -113,8 +123,9 @@ def rotate_memory(private_dir: Path, keep_state: int = 3, keep_ledger: int = 5) 
                 else:
                     table_hdr.append(ln)
             if len(rows) > keep_ledger:
-                old_rows = rows[:-keep_ledger]
-                keep_rows = rows[-keep_ledger:]
+                rows_sorted = sorted(rows, key=_cycle_num)
+                old_rows = rows_sorted[:-keep_ledger]
+                keep_rows = rows_sorted[-keep_ledger:]
                 hist_p = arch_dir / "LESSONS-history.md"
                 existing = hist_p.read_text(encoding="utf-8") if hist_p.is_file() else "# LESSONS History Archive\n\n"
                 add_rows = [r for r in old_rows if r not in existing]

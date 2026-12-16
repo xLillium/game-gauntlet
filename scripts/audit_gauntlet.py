@@ -234,13 +234,13 @@ def scan_antigravity_cache(
         ts0_ms, ts1_ms = min(ts_vals), max(ts_vals)
         if ts0_ms < start_ms:
             continue
-        # Filter by project slug in transcript when available so unrelated projects are never overcounted
+        # Filter strictly by project slug in transcript so unrelated meta-threads / other games are never overcounted
         if tokens_lower:
             tp = Path(dbp).parent.parent / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
             if tp.is_file():
                 try:
                     head = tp.read_text(encoding="utf-8", errors="replace")[:12000].lower()
-                    if not any(tok in head for tok in tokens_lower) and "gauntlet" not in head and "blind judge" not in head:
+                    if not any(tok in head for tok in tokens_lower):
                         continue
                 except OSError:
                     pass

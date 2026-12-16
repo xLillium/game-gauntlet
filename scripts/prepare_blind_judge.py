@@ -48,6 +48,37 @@ except ImportError:
 
 FIXED_MTIME = 1700000000.0
 IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp"}
+DEANON_KEYS = {
+    "timestamp", "createdat", "updatedat", "generatedat", "date",
+    "url", "baseurl", "port", "host",
+    "version", "tag", "releasetag", "branch", "sha", "commit", "head",
+    "stillpaths", "stills", "out", "outdir", "path", "filepath", "workdir", "worktree",
+    "label", "candidate", "role",
+}
+
+
+def sanitize_telemetry(obj):
+    """Recursively strip identifying metadata from JSON telemetry before blind judging."""
+    if isinstance(obj, dict):
+        return {
+            k: sanitize_telemetry(v)
+            for k, v in obj.items()
+            if k.lower() not in DEANON_KEYS
+        }
+    if isinstance(obj, list):
+        return [sanitize_telemetry(x) for x in obj]
+    return obj
+
+
+def copy_sanitized_telemetry(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if src.suffix.lower() == ".json":
+        data = json.loads(src.read_text(encoding="utf-8"))
+        clean = sanitize_telemetry(data)
+        dst.write_text(json.dumps(clean, indent=2) + "\n", encoding="utf-8")
+        os.utime(dst, (FIXED_MTIME, FIXED_MTIME))
+    else:
+        strip_and_copy(src, dst)
 
 
 def strip_and_copy(src: Path, dst: Path) -> None:
@@ -169,8 +200,8 @@ def cmd_prepare(args: argparse.Namespace) -> int:
         src_a, src_b = (ap, bp) if flip == 1 else (bp, ap)
         dst_a = out_dir / f"cand_a_telemetry{src_a.suffix.lower()}"
         dst_b = out_dir / f"cand_b_telemetry{src_b.suffix.lower()}"
-        strip_and_copy(src_a, dst_a)
-        strip_and_copy(src_b, dst_b)
+        copy_sanitized_telemetry(src_a, dst_a)
+        copy_sanitized_telemetry(src_b, dst_b)
         blinded_telemetry = {"candidateA": str(dst_a), "candidateB": str(dst_b)}
 
     key_file.parent.mkdir(parents=True, exist_ok=True)
@@ -185,8 +216,13 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     key_file.write_text(json.dumps(key_payload, indent=2), encoding="utf-8")
 
     # Print ONLY blinded output for the Director to hand to the Blind Judge (key stays sealed!)
+    zero_diff_fail = bool(
+        args.expect_visual_diff
+        and sanity_reports
+        and all(s.get("meanRgbDiff", 1.0) == 0.0 for s in sanity_reports)
+    )
     public_out = {
-        "status": "OK" if all(s["ok"] for s in sanity_reports) else "SANITY_FAILED",
+        "status": "OK" if (all(s["ok"] for s in sanity_reports) and not zero_diff_fail) else "SANITY_FAILED",
         "outDir": str(out_dir),
         "keyFile": str(key_file),
         "views": blinded_views,
@@ -197,8 +233,9 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     print(json.dumps(public_out, indent=2))
     if not all(s["ok"] for s in sanity_reports):
         return 3
-    if args.expect_visual_diff and sanity_reports and all(s.get("meanRgbDiff", 1.0) == 0.0 for s in sanity_reports):
-        print("WARN: all pairs had 0.0 RGB diff despite --expect-visual-diff", file=sys.stderr)
+    if zero_diff_fail:
+        print("ERROR: all pairs had 0.0 RGB diff despite --expect-visual-diff", file=sys.stderr)
+        return 3
     return 0
 
 

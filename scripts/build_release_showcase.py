@@ -27,13 +27,13 @@ from PIL import Image
 
 LEAK_PATTERNS = [
     re.compile(r"\.t3[/\\]private", re.I),
-    re.compile(r"cdlm-driver-private", re.I),
     re.compile(r"\b(?:STEER|STATE|LESSONS|AGENTS)\.md\b"),
     re.compile(r"gauntlet-prompt\.md", re.I),
     re.compile(r"craft-roadmap\.md", re.I),
     re.compile(r"STOP_GAUNTLET"),
     re.compile(r"[A-Za-z]:\\Users\\[^\\\s]+", re.I),
-    re.compile(r"record_cycle_archive\.py|prepare_blind_judge\.py|perf_soak\.mjs", re.I),
+    re.compile(r"/(?:Users|home)/[^/\s]+/"),
+    re.compile(r"record_cycle_archive\.py|prepare_blind_judge\.py|build_release_showcase\.py|perf_soak\.mjs|monkey_fuzz\.mjs", re.I),
 ]
 
 
@@ -41,9 +41,17 @@ def esc(s: str) -> str:
     return html.escape(str(s), quote=True)
 
 
-def check_leaks(text: str, label: str) -> list[str]:
+def esc_md_cell(s: str) -> str:
+    return str(s).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+
+
+def check_leaks(text: str, label: str, extra_slugs: list[str] | None = None) -> list[str]:
+    patterns = list(LEAK_PATTERNS)
+    for slug in (extra_slugs or []):
+        if slug:
+            patterns.append(re.compile(re.escape(f"{slug}-private"), re.I))
     hits = []
-    for pat in LEAK_PATTERNS:
+    for pat in patterns:
         m = pat.search(text)
         if m:
             hits.append(f"{label}: matched forbidden pattern `{m.group(0)}`")
@@ -70,9 +78,9 @@ def render_compare_html(spec: dict) -> str:
     tag = spec["tag"]
     prev_tag = spec["prevTag"]
     title = spec["title"]
-    project_name = spec.get("projectName", "Langeais")
-    badge = spec.get("renderBadge", "WebGPU High · Native 1080p · 4× MSAA")
-    gh_repo = spec.get("githubRepo", "xLillium/cdlm-driver")
+    project_name = spec["projectName"]
+    badge = spec.get("renderBadge", "WebGPU High · Native 1080p")
+    gh_repo = spec["githubRepo"]
     views = spec["views"]
     hero_idx = int(spec.get("heroIndex", 0))
     if not (0 <= hero_idx < len(views)):
@@ -142,8 +150,8 @@ def render_readme_md(spec: dict, diff_shortstat: str) -> str:
     tag = spec["tag"]
     prev_tag = spec["prevTag"]
     title = spec["title"]
-    base_url = spec.get("baseUrl", "https://cdlm-driver.vercel.app").rstrip("/")
-    gh_repo = spec.get("githubRepo", "xLillium/cdlm-driver")
+    base_url = spec["baseUrl"].rstrip("/")
+    gh_repo = spec["githubRepo"]
     views = spec["views"]
     compare_url = f"{base_url}/releases/{tag}/compare.html"
     hero_url = f"{base_url}/releases/{tag}/hero.jpg"
@@ -176,11 +184,11 @@ def render_readme_md(spec: dict, diff_shortstat: str) -> str:
         lines.extend([
             table_title,
             "",
-            "| " + " | ".join(table_cols) + " |",
+            "| " + " | ".join(esc_md_cell(c) for c in table_cols) + " |",
             "|" + "|".join(["---"] * len(table_cols)) + "|",
         ])
         for row in rows:
-            lines.append("| " + " | ".join(str(c) for c in row) + " |")
+            lines.append("| " + " | ".join(esc_md_cell(c) for c in row) + " |")
         lines.append("")
 
     for extra in spec.get("extraSections", []):
@@ -226,11 +234,27 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Deterministic Stage 4b Release Showcase Builder")
     ap.add_argument("--repo", required=True, help="Path to public game repo")
     ap.add_argument("--spec", required=True, help="Path to release_spec.json")
+    ap.add_argument("--config", default="", help="Optional gauntlet.json supplying projectName/githubRepo/baseUrl/slug defaults")
     ap.add_argument("--bump-version", action="store_true", help="Bump package.json and package-lock.json to spec.tag")
     args = ap.parse_args()
 
     repo = Path(args.repo).resolve()
     spec = json.loads(Path(args.spec).read_text(encoding="utf-8"))
+    cfg = {}
+    if args.config and Path(args.config).is_file():
+        cfg = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    # Fill project metadata from --config if omitted from spec, then enforce required fields
+    if not spec.get("projectName") and cfg.get("gameName"):
+        spec["projectName"] = cfg["gameName"]
+    if not spec.get("githubRepo") and cfg.get("githubRepo"):
+        spec["githubRepo"] = cfg["githubRepo"]
+    if not spec.get("baseUrl") and cfg.get("baseUrl"):
+        spec["baseUrl"] = cfg["baseUrl"]
+    missing = [k for k in ("projectName", "githubRepo", "baseUrl") if not spec.get(k)]
+    if missing:
+        print(f"ERROR: missing required release metadata {missing} (supply in release_spec.json or --config gauntlet.json)", file=sys.stderr)
+        return 2
+    slugs = [cfg.get("slug", ""), repo.name]
     tag = spec["tag"]
     prev_tag = spec["prevTag"]
     views = spec.get("views") or []
@@ -271,7 +295,7 @@ def main() -> int:
     cmp_html = render_compare_html(spec)
     readme_md = render_readme_md(spec, diff_shortstat)
 
-    leaks = check_leaks(cmp_html, "compare.html") + check_leaks(readme_md, "README.md")
+    leaks = check_leaks(cmp_html, "compare.html", slugs) + check_leaks(readme_md, "README.md", slugs)
     if leaks:
         print("ERROR: Private-ops path leak detected in release showcase:", file=sys.stderr)
         for h in leaks:
