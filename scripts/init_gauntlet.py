@@ -216,6 +216,7 @@ def build_config(args: argparse.Namespace) -> dict:
         "roadmapPreset": pick("roadmapPreset", args.roadmap_preset, "3d-aaa-graphics"),
         "releaseMode": pick("releaseMode", args.release_mode, "github-only"),
         "releaseEveryNMerges": int(pick("releaseEveryNMerges", args.release_every, 2)),
+        "polishSweepEveryNCycles": int(pick("polishSweepEveryNCycles", args.polish_sweep_every, 5)),
         "captureMode": pick("captureMode", args.capture_mode, "still-views"),
         "primaryRenderer": pick("primaryRenderer", args.renderer, "WebGPU"),
         "performanceBudget": pick("performanceBudget", args.perf_budget, "1920x1080 @ 60 fps (< 16.67 ms/frame)"),
@@ -269,6 +270,7 @@ def main() -> None:
     ap.add_argument("--roadmap-preset", type=str, help="3d-aaa-graphics | 2d-stylized-craft | gameplay-feel-world | path/to/file.md")
     ap.add_argument("--release-mode", choices=["vercel+github", "github-only", "merge-only"])
     ap.add_argument("--release-every", type=int)
+    ap.add_argument("--polish-sweep-every", type=int)
     ap.add_argument("--capture-mode", choices=["still-views", "action-strip"])
     ap.add_argument("--renderer", type=str)
     ap.add_argument("--perf-budget", type=str)
@@ -327,6 +329,7 @@ def main() -> None:
         "LIVE_URL": cfg["liveUrl"] or "(not configured)",
         "RELEASE_MODE": cfg["releaseMode"],
         "RELEASE_EVERY_N_MERGES": str(cfg["releaseEveryNMerges"]),
+        "POLISH_SWEEP_EVERY_N": str(cfg["polishSweepEveryNCycles"]),
         "CAPTURE_MODE": cfg["captureMode"],
         "PRIMARY_RENDERER": cfg["primaryRenderer"],
         "PERFORMANCE_BUDGET": cfg["performanceBudget"],

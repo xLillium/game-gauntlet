@@ -11,6 +11,7 @@
   "roadmapPreset": "3d-aaa-graphics",
   "releaseMode": "vercel+github",
   "releaseEveryNMerges": 2,
+  "polishSweepEveryNCycles": 5,
   "captureMode": "still-views",
   "primaryRenderer": "WebGPU",
   "performanceBudget": "1920x1080 @ 60 fps (< 16.67 ms/frame)",

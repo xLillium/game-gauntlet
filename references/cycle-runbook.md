@@ -18,6 +18,7 @@ This reference defines the exact operational contract for every autonomous Gaunt
    - **Active Focus / Theme Directives (multi-cycle):** If an active theme exists in `STEER.md`, treat it as a persistent multi-cycle goal (never a forced 1-cycle checkbox). Mine ALL matching sections of `craft-roadmap.md` (`Water`, `Reflections`, `Game Feel`, `Audio`, `VFX & Physics`, etc.) for the highest-impact 1–3 unchecked techniques advancing that theme right now, and honor any `overrideBans`.
    - **Bespoke Requests:** If an unchecked custom deliverable exists (not covered by `craft-roadmap.md`), scope 1 clean slice toward it.
    - **Freeze / Taste Guardrails:** Never alter systems frozen in `STEER.md`.
+   - **Periodic Studio Polish Sweep:** Every `polishSweepEveryNCycles` (default `5`) feature cycles, if `>= 3` unchecked items exist under `## Open Polish Debt` in `LESSONS.md` (and no urgent `STEER.md` Active Theme overrides it), run a 1-cycle bundled **Studio Polish Sweep** clearing the top 3–5 open polish items in one shot and resetting `cyclesSincePolishSweep: 0`.
    - **Cooldowns:** Never re-attempt a failed `LESSONS.md` angle unless explicitly solving its logged root cause.
 4. **Pick ONE player-visible pillar + 1–3 exact techniques + the lightest matching Gate Mode:**
    - `still-views` (visuals/lighting/materials/water/world): 2–3 pixel-locked PNGs (~12s capture, ~3–5k judge tokens).
@@ -63,15 +64,16 @@ Spawn a **brand-new** `delegate_task` (`antigravity` / `gemini-4-neon`, `thought
     - `7–8`: standout studio-grade upgrade clearly felt in live play
     - `9–10`: generational leap
   - `SEVERE_DEFECTS`: `NONE` or explicit **structural / systemic** defects (broken renderer/lighting, missing core geometry, widespread scene-wide clipping, texture corruption)
-  - `FIXABLE_TRADEOFFS`: `NONE` or 1–2 concrete **localized** flaws (including 1–2 clipped props, an overlapping bracket, a single HDR bloom hotspot, localized noise/grime)
+  - `PRIOR_PILLAR_REGRESSION`: `NONE` or concrete visible regressions degrading an **already-shipped pillar** (e.g., TAA smearing crisp foreground tarmac/shadows, lighting washing out clean signage). Any non-`NONE` regression caps `SCORE` at `5/10` (must be fixed in 1-shot polish or rejected/salvaged).
+  - `FIXABLE_TRADEOFFS` / `MINOR_POLISH_DEBT`: `NONE` or 1–2 concrete **localized** flaws in the *new* feature (allowed to ship on `>= 6/10`, automatically logged under `## Open Polish Debt` in `LESSONS.md` for the next periodic Studio Polish Sweep).
   - Per-view `What Improved` + `Trade-Offs`.
 
-### 3c. 3-Tier Gate & Warm 1-Shot Polish Band
+### 3c. 3-Tier Gate, Regression Guard & Warm 1-Shot Polish Band
 | Verdict | Criteria | Next Action |
 |---|---|---|
-| **`PASS_RELEASED`** | `AFTER` wins + `>= 7/10` + `SEVERE_DEFECTS: NONE` + 0 unfixed localized defects | Stage 4 Branch A (Merge + Release) |
-| **`PASS_MERGED`** | `AFTER` wins + `6/10` + `SEVERE_DEFECTS: NONE` + 0 unfixed defects | Stage 4 Branch B (Compound merge; cut release every `N` merges) |
-| **`POLISH`** (max 1 retry) | `AFTER` wins + `>= 5/10` + either `1–2 FIXABLE_TRADEOFFS` OR `1–2 localized placement/clipping/glare defects` | Send **ONE** `t3_thread_send` to the SAME Builder `childThreadId` (warm worktree/cache, 8 min cap) fixing ONLY those 1–2 items → re-capture → run **ONE fresh** `delegate_task` Blind Judge → route strictly to `PASS_RELEASED`, `PASS_MERGED`, or `FAIL` |
+| **`PASS_RELEASED`** | `AFTER` wins + `>= 7/10` + `SEVERE_DEFECTS: NONE` + `PRIOR_PILLAR_REGRESSION: NONE` + 0 unfixed localized defects | Stage 4 Branch A (Merge + Release; log any `MINOR_POLISH_DEBT`) |
+| **`PASS_MERGED`** | `AFTER` wins + `6/10` + `SEVERE_DEFECTS: NONE` + `PRIOR_PILLAR_REGRESSION: NONE` + 0 unfixed defects | Stage 4 Branch B (Compound merge; cut release every `N` merges; log any `MINOR_POLISH_DEBT`) |
+| **`POLISH`** (max 1 retry) | `AFTER` wins + `>= 5/10` + `SEVERE_DEFECTS: NONE` (or 1–2 localized defects) + either a fixable `PRIOR_PILLAR_REGRESSION` OR `1–2 FIXABLE_TRADEOFFS` | Send **ONE** `t3_thread_send` to the SAME Builder `childThreadId` (warm worktree/cache, 8 min cap) fixing ONLY those exact items → re-capture → run **ONE fresh** `delegate_task` Blind Judge → route strictly to `PASS_RELEASED`, `PASS_MERGED`, or `FAIL` |
 | **`HARD_FAIL`** | `BEFORE` wins, `TIE`, `<= 4/10`, OR systemic/structural defects | Skip polish → Stage 4 Branch C (Reject) |
 
 > **Why warm 1-shot polish matters:** In production runs, ~40% of cycles hit `5/10` on Round 1 due to 1–2 localized issues (e.g., near-field fog haze, a single bloom hotspot, a blotchy gravel patch, or a clipped planter). Sending a surgical 8-minute follow-up on the warm Builder thread converts nearly all of them into clean `6–7/10` wins at a fraction of the cost of discarding and restarting.

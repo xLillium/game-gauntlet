@@ -40,6 +40,7 @@ All orchestration, memory, and visual archive files live strictly outside the ga
    - **Active Focus / Theme Directive (multi-cycle):** If `STEER.md` has an active Theme, do **NOT** treat it as a 1-cycle checkbox. Stay on that theme and mine ALL matching sections of `craft-roadmap.md` (`Water`, `Reflections`, `Game Feel`, `Audio`, `VFX & Physics`, etc.) for the highest-impact unchecked 1–3 techniques advancing that goal in this cycle. Respect any `overrideBans` noted on the theme.
    - **Bespoke Requests:** If `STEER.md` has an unchecked Bespoke Request (something not in `craft-roadmap.md`) and no higher-priority active theme blocks it, scope 1 clean slice toward that deliverable.
    - **Freeze / Taste Guardrails:** Never alter systems listed under `Freeze / Taste Guardrails` in `STEER.md`.
+   - **Periodic Studio Polish Sweep (every `{{POLISH_SWEEP_EVERY_N}}` feature cycles):** Check `cyclesSincePolishSweep` in `STATE.md` and `## Open Polish Debt` in `LESSONS.md`. When `cyclesSincePolishSweep >= {{POLISH_SWEEP_EVERY_N}}` AND `>= 3` unchecked items exist under `## Open Polish Debt` (and no urgent `STEER.md` Active Theme overrides it), run a **1-cycle Studio Polish Sweep**: select the top **3–5 highest-visibility unchecked polish-debt items** across the game, bundle them into ONE focused worktree pass, verify all affected views blind, check them off `[x]` in `LESSONS.md`, and reset `cyclesSincePolishSweep: 0` in `STATE.md`.
    - **Cooldowns:** NEVER repeat a recently failed approach from `LESSONS.md` unless you are explicitly solving its logged root cause with a materially stronger design.
 4. Pick **EXACTLY ONE** high-impact, player-visible upgrade — honoring `STEER.md` first, else the single biggest gap standing between our current build and THE BAR — and pair it with **1–3 specific unchecked techniques from `{{PRIVATE_DIR}}\craft-roadmap.md`** using their exact professional craft vocabulary (or the active Bespoke Request).
    - **Select the lightest accurate Gate Mode for this cycle's pillar:**
@@ -82,17 +83,16 @@ All orchestration, memory, and visual archive files live strictly outside the ga
         - `7–8` = standout studio-grade upgrade clearly felt in live play (release-worthy milestone)
         - `9–10` = jaw-dropping generational leap
      3. `SEVERE_DEFECTS`: `NONE` or explicit list of **structural / systemic** defects (broken lighting/renderer, missing core geometry, widespread clipping/floating, severe texture corruption).
-     4. `FIXABLE_TRADEOFFS`: `NONE` or 1–2 concise, concrete **localized** flaws in the winner that a quick polish pass could fix cleanly — including **localized prop placement/clipping/glare defects** (e.g., 1–2 clipped props, an overlapping bracket, a single HDR bloom hotspot, localized grime).
-     5. Per-view breakdown (`What Improved` + `Trade-Offs`).
+     4. `PRIOR_PILLAR_REGRESSION`: `NONE` or explicit list of **clear visual/gameplay regressions degrading a previously shipped pillar** (e.g., TAA smearing crisp granular tarmac/cobblestones or blurring crisp shadows during motion, new lighting washing out previously clean signage or interiors). **Any non-`NONE` `PRIOR_PILLAR_REGRESSION` caps `SCORE` at `5/10`** — never silently merge erosion of prior craft!
+     5. `FIXABLE_TRADEOFFS` / `MINOR_POLISH_DEBT`: `NONE` or 1–2 concise, concrete **localized** imperfections in the *new* feature (e.g., 1–2 clipped props, a single bloom hotspot, slight rim tint on new droplets).
+     6. Per-view breakdown (`What Improved` + `Trade-Offs`).
 3. **3-Tier Verdict Routing:**
-   - **`PASS_RELEASED`:** Judge picked AFTER **AND** `SCORE >= 7/10` **AND** `SEVERE_DEFECTS: NONE` **AND** no unfixed clipping/glare defect.
-   - **`PASS_MERGED`:** Judge picked AFTER **AND** `SCORE == 6/10` **AND** `SEVERE_DEFECTS: NONE` **AND** no distracting visual regressions/clipping.
-   - **`POLISH` (Max 1 retry per cycle):** Judge picked AFTER **AND** `SCORE >= 5/10` **AND** either:
-     - `SEVERE_DEFECTS: NONE` with 1–2 concrete `FIXABLE_TRADEOFFS`, **OR**
-     - Only **1–2 localized, easily fixable placement/clipping/glare defects** on an otherwise strong visual win (NEVER throw away an `AFTER`-winning build over 1–2 localized defects without giving Builder a 1-shot polish turn!).
-     - **Stage 3c — 1-Shot Polish Pass ({{POLISH_CAP_MIN}} min cap):** Send **ONE** concise follow-up message (`t3_thread_send`) to Builder's existing `childThreadId` (keeping the exact same worktree and warm cache) listing ONLY the Blind Judge's 1–2 exact localized defects / `FIXABLE_TRADEOFFS` to fix while preserving what won. Keep tests & build green and commit on the worktree branch.
-     - Re-capture `{{CAPTURE_TMP_DIR}}/after_*.png`, then run **ONE brand-new** `delegate_task` Blind Judge (never reuse the old judge thread).
-     - After Round 2, route strictly to `PASS_RELEASED`, `PASS_MERGED`, or `FAIL` (never polish twice).
+   - **`PASS_RELEASED`:** Judge picked AFTER **AND** `SCORE >= 7/10` **AND** `SEVERE_DEFECTS: NONE` **AND** `PRIOR_PILLAR_REGRESSION: NONE` **AND** no unfixed clipping/glare defect.
+   - **`PASS_MERGED`:** Judge picked AFTER **AND** `SCORE == 6/10` **AND** `SEVERE_DEFECTS: NONE` **AND** `PRIOR_PILLAR_REGRESSION: NONE` **AND** no distracting visual regressions/clipping.
+   - **`POLISH` (Max 1 retry per cycle):** Judge picked AFTER **AND** `SCORE >= 5/10` **AND** `SEVERE_DEFECTS: NONE` (or only 1–2 localized clipping/glare defects) **AND** either a fixable `PRIOR_PILLAR_REGRESSION` OR 1–2 concrete `FIXABLE_TRADEOFFS`:
+     - **Stage 3c — 1-Shot Polish Pass ({{POLISH_CAP_MIN}} min cap):** Send **ONE** concise follow-up message (`t3_thread_send`) to Builder's existing `childThreadId` (keeping the exact same worktree and warm cache) listing ONLY the Blind Judge's exact `PRIOR_PILLAR_REGRESSION` / `FIXABLE_TRADEOFFS` to fix while preserving what won. Keep tests & build green and commit on the worktree branch.
+     - Re-capture AFTER artifacts, then run **ONE brand-new** `delegate_task` Blind Judge (never reuse the old judge thread).
+     - After Round 2, route strictly to `PASS_RELEASED`, `PASS_MERGED`, or `FAIL` (never polish twice; if `PRIOR_PILLAR_REGRESSION` still remains after Round 2, reject and pin `salvage/cycle-<N>-<slug>`!).
    - **`HARD_FAIL`:** BEFORE wins, `TIE`, `SCORE <= 4/10`, OR **systemic/structural** severe defects (broken lighting/renderer, missing core geometry, widespread clipping across the scene) → skip polish and go straight to Stage 4 FAIL.
 
 ---
@@ -106,7 +106,9 @@ Before deleting `{{CAPTURE_TMP_DIR}}/`, ALWAYS archive the matched BEFORE/AFTER 
 2. Run:
    `python "{{ARCHIVE_SCRIPT}}" --private-dir "{{PRIVATE_DIR}}" --manifest "{{CAPTURE_TMP_DIR}}/manifest.json"`
    This saves compressed JPEGs (and any matched video/audio Before/After clips) to `{{PRIVATE_DIR}}\cycles\cycle-<N>\`, generates `compare.html`, rebuilds `{{PRIVATE_DIR}}\cycles\index.html`, and automatically deploys `cycles/` to Vercel if linked.
-3. **Update `STEER.md` (when steered):** Increment `cyclesSpent` on any active Theme; mark a Theme `SATISFIED` (moving it to History) ONLY if `maxCycles` is reached OR the Blind Judge confirmed the theme now hits studio bar (`>= 8/10` with zero major gaps left in that theme). Check `[x]` on a Bespoke Request ONLY when its complete deliverable passes and merges.
+3. **Update `STEER.md` & `## Open Polish Debt` (in `LESSONS.md`):**
+   - When steered: increment `cyclesSpent` on any active Theme; mark a Theme `SATISFIED` (moving it to History) ONLY if `maxCycles` is reached OR the Blind Judge confirmed the theme now hits studio bar (`>= 8/10` with zero major gaps left in that theme). Check `[x]` on a Bespoke Request ONLY when its complete deliverable passes and merges.
+   - On any `PASS_RELEASED` / `PASS_MERGED`: if the Blind Judge noted non-trivial `MINOR_POLISH_DEBT`, append 1 structured unchecked bullet (`- [ ] [Cycle #N · <view>] <file(s)>: <symptom>`) under `## Open Polish Debt` in `LESSONS.md` and increment `cyclesSincePolishSweep` in `STATE.md` (or check off `[x]` all resolved items and reset `cyclesSincePolishSweep: 0` after a Studio Polish Sweep cycle).
 
 #### Step 4.1 — Route by Final Verdict
 Check `mergesSinceRelease` in `{{PRIVATE_DIR}}\STATE.md`. Release mode is **`{{RELEASE_MODE}}`** (auto-cut release every `{{RELEASE_EVERY_N_MERGES}}` compounding merges).

@@ -16,6 +16,11 @@ Read before Stage 1 (Director Scout) to avoid repeating failed approaches, and i
 
 ---
 
+## Open Polish Debt (Swept Every N Feature Cycles)
+*(Append 1 crisp bullet per passing cycle's `MINOR_POLISH_DEBT` — format: `- [ ] [Cycle #N · <view>] <file(s)>: <symptom>`. Swept 3–5 items at a time on periodic Studio Polish Sweep cycles.)*
+
+---
+
 ## Attempt & Cooldown Ledger
 | Cycle | Pillar / Approach | Outcome | Root Cause / Lesson | Cooldown / Next Angle |
 |---:|---|---|---|---|

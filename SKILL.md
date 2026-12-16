@@ -35,13 +35,13 @@ Parse the user's invocation into one of six modes:
 
 1. **Cross-family separation & 4-gate multimodality:** The Builder (`codex` / `gpt-6.3-astra` `high`, `serviceTier: default`, isolated `worktree`) NEVER judges its own output. A brand-new **Blind Judge** (`antigravity` / `gemini-4-neon` `high`) evaluates randomized `Candidate A` / `Candidate B` artifacts natively via `read_file` using the lightest gate that proves the cycle's pillar: `still-views` (visuals), `motion-clip` (5–6s `720p` video + telemetry for game feel/camera/physics/VFX), `audio-tap` (6–8s headless `.wav` + RMS/clipping stats for audio), or `playtest-verify` (deterministic Playwright scorecard + short regression clip for gameplay/AI/UX).
 2. **Strict private ops separation:** All prompts, roadmaps, `STATE.md`, `LESSONS.md`, and `cycles/` live strictly outside the game repo in `~/.t3/private/<slug>/` (never committed to public game history; guarded via `.git/info/exclude`).
-3. **3-Tier Recalibrated Gate + Warm 1-Shot Polish:**
-   - `PASS_RELEASED`: `AFTER` wins + `>= 7/10` + 0 unfixed defects → merge & cut release.
-   - `PASS_MERGED`: `AFTER` wins + `6/10` + 0 unfixed defects → merge & compound; cut release every `releaseEveryNMerges` (default `2`).
-   - `POLISH` (max 1 retry): `AFTER` wins + `>= 5/10` + either `1–2 FIXABLE_TRADEOFFS` OR `1–2 localized placement/clipping/glare defects` → send ONE surgical follow-up (`t3_thread_send`) to the SAME builder `childThreadId` (warm worktree/cache, 8 min cap), re-capture, and run ONE fresh `delegate_task` Blind Judge.
+3. **3-Tier Recalibrated Gate + Regression Guard + Warm 1-Shot Polish:**
+   - `PASS_RELEASED`: `AFTER` wins + `>= 7/10` + 0 severe defects + **`PRIOR_PILLAR_REGRESSION: NONE`** → merge & cut release.
+   - `PASS_MERGED`: `AFTER` wins + `6/10` + 0 severe defects + **`PRIOR_PILLAR_REGRESSION: NONE`** → merge & compound; cut release every `releaseEveryNMerges` (default `2`).
+   - `POLISH` (max 1 retry): `AFTER` wins + `>= 5/10` + either a fixable `PRIOR_PILLAR_REGRESSION` (caps Round 1 at `5/10` so prior wins never erode silently) OR `1–2 FIXABLE_TRADEOFFS` / localized clipping/glare defects → send ONE surgical follow-up (`t3_thread_send`) to the SAME builder `childThreadId` (warm worktree/cache, 8 min cap), re-capture, and run ONE fresh `delegate_task` Blind Judge.
    - `HARD_FAIL`: `BEFORE` wins, `TIE`, `<= 4/10`, or systemic/structural failure → reject without polish.
 4. **Never discard `AFTER`-winning work:** On any rejected cycle where `WINNER == AFTER`, ALWAYS pin `salvage/cycle-<N>-<slug>` before removing the worktree.
-5. **Compounding `LESSONS.md`:** Read cooldowns in Stage 1, inject top 3–5 relevant `Hard Guardrails` (~150 tokens) into Stage 2 Builder's brief, and append new lessons/patterns in Stage 4.
+5. **Compounding `LESSONS.md` + Periodic Studio Polish Sweeps:** Read cooldowns in Stage 1, inject top 3–5 relevant `Hard Guardrails` (~150 tokens) into Stage 2 Builder's brief, log any passing cycle's `MINOR_POLISH_DEBT` under `## Open Polish Debt`, and every `polishSweepEveryNCycles` (default `5`) feature cycles run a bundled 1-cycle **Studio Polish Sweep** clearing the top 3–5 accumulated polish items in one shot.
 6. **Single-backend lock & forbidden-paths freeze:** Lock evolution and captures to `primaryRenderer` (e.g., `WebGPU`) and forbid creating new ad-hoc scripts inside `forbiddenPaths` (default `qa/**`).
 7. **Archive EVERY cycle (PASS, MERGED, or FAIL):** Always run `scripts/record_cycle_archive.py --private-dir <dir> --manifest <manifest.json>` before deleting temporary captures.
 
