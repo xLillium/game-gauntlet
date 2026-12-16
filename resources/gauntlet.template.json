@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "slug": "my-game",
   "gameName": "My Game",
   "repoPath": "/abs/path/to/my-game",
@@ -23,7 +23,9 @@
   "previewUrl": "http://127.0.0.1:4191/",
   "captureCmd": "node qa/capture.mjs --out qa/tmp/gauntlet --prefix before",
   "captureTmpDir": "qa/tmp/gauntlet",
-  "forbiddenPaths": ["qa/**"],
+  "forbiddenPaths": [
+    "qa/**"
+  ],
   "hardBans": [
     "NO new ad-hoc QA scripts inside forbiddenPaths",
     "NO invisible sub-millisecond micro-tweaks that cannot be verified in live frames",
@@ -38,8 +40,15 @@
   "builderTier": "default",
   "builderCapMinutes": 45,
   "polishCapMinutes": 8,
-  "packagerProvider": "codex",
-  "packagerModel": "gpt-6.3-astra",
-  "packagerEffort": "medium",
-  "maxConsecutiveFailures": 3
+  "maxConsecutiveFailures": 3,
+  "baseUrl": "https://my-game.vercel.app",
+  "verifyFastCmd": "",
+  "perfQuickCmd": "",
+  "perfFullCmd": "",
+  "fuzzerCmd": "",
+  "featureMapPath": "feature-map.json",
+  "scoutViews": 6,
+  "scoutReads": 10,
+  "sweepViews": 4,
+  "maxCyclesPerRun": 0
 }

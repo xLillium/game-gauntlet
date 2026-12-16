@@ -43,9 +43,9 @@ Parse the user's invocation into one of six modes:
    - `POLISH` (max 1 retry): `AFTER` wins + `>= 5/10` + either a fixable `PRIOR_PILLAR_REGRESSION` (caps Round 1 at `5/10` so prior wins never erode silently) OR `1–2 FIXABLE_TRADEOFFS` / localized clipping/glare defects → send ONE surgical follow-up (`t3_thread_send`) to the SAME builder `childThreadId` (warm worktree/cache, 8 min cap), re-capture, and run ONE fresh `delegate_task` Blind Judge.
    - `HARD_FAIL`: `BEFORE` wins, `TIE`, `<= 4/10`, or systemic/structural failure → reject without polish.
 5. **Never discard `AFTER`-winning work (with Anti-Rot Salvage Rule):** On any rejected cycle where `WINNER == AFTER`, ALWAYS pin `salvage/cycle-<N>-<slug>` before removing the worktree. Stage 0 checks `git branch --list "salvage/*"`; any active salvage branch `<= 2` cycles old with a localized fixable root cause is evaluated **first** in Stage 1 — either rebase & finish it before core files drift, or explicitly mark it `DROPPED` and delete the branch in `LESSONS.md`.
-6. **Compounding `LESSONS.md` + Periodic Studio Polish Sweeps:** Read cooldowns in Stage 1, inject top 3–5 relevant `Hard Guardrails` (~150 tokens) into Stage 2 Builder's brief, log any passing cycle's `MINOR_POLISH_DEBT` under `## Open Polish Debt`, and every `polishSweepEveryNCycles` (default `5`) feature cycles run a bundled 1-cycle **Studio Polish Sweep** clearing the top 3–5 accumulated polish items in one shot.
+6. **Bounded scouting and polish.** Rotate 4–6 fresh views, count up to 10 targeted source reads before selection and document scoped exceptions. Inject 3–5 relevant technical guardrails. Keep the existing polish cadence. Split essential evidence into independent groups of at most four views and require every group to pass. Carry lower-priority debt forward.
 7. **Single-backend lock & forbidden-paths freeze:** Lock evolution and captures to `primaryRenderer` (e.g., `WebGPU`) and forbid creating new ad-hoc scripts inside `forbiddenPaths` (default `qa/**`).
-8. **Archive EVERY cycle (PASS, MERGED, or FAIL):** Always run `scripts/record_cycle_archive.py --private-dir <dir> --manifest <manifest.json>` before deleting temporary captures.
+8. **Preserve each round.** Follow [the receipt contract](references/receipts.md) before repair, publication or cleanup. Keep per-round and per-group keys under private `tmp/`. Use the gallery uploader with a restricted payload. Use `--no-deploy` for local projects.
 
 ---
 
@@ -66,10 +66,10 @@ Parse the user's invocation into one of six modes:
 4. **Cycle #0 Deterministic Capture Check:** Verify the repo can capture deterministic 1:1 matched BEFORE/AFTER views (see [references/capture-contracts.md](references/capture-contracts.md)). If no deterministic capture hook exists yet, propose and run **Cycle #0** to add a clean camera/shot hook before launching Cycle #1.
 
 ### `run [N]` (Executing or Launching a Cycle)
-- Read `<privateDir>/gauntlet.json`, `gauntlet-prompt.md`, `STATE.md`, `LESSONS.md`, and `craft-roadmap.md`.
+- Read the project runbook and configuration where present. Start with `scripts/cycle_brief.py --private-dir <dir> --repo <repo> --cycle <N> --rotate`, hot lessons and active steering. Honor local defaults for legacy projects without `gauntlet.json`. Run only configured verification hooks.
 - **Fresh-thread rule (zero context bloat):** If `$game-gauntlet run` is invoked inside a non-fresh thread (for example right after `$game-gauntlet bootstrap`, Cycle #0 setup, or prior debugging/discussion), **always launch Cycle `#N` in a brand-new top-level thread** via `t3_thread_launch` on `t3ProjectId` (`title: "<Game Name> Gauntlet — Cycle #<N>"`, `runtimeMode: "full-access"`, `interactionMode: "default"`) and return its link — do **not** run Cycle #1 inside the bootstrap thread. Execute in-place only when already inside a fresh dedicated Cycle thread.
 - Follow the 5-stage relay protocol in [references/cycle-runbook.md](references/cycle-runbook.md) (Stage 0 Pre-flight → Stage 1 Scout & Pick → Stage 2 Worktree Build → Stage 3 Blind Judge + Optional 1-Shot Polish → Stage 4 Archive/Merge/Release/Lessons → Stage 5 Zero-Idle Baton Handoff).
-- Respect all three Stage 5 safety brakes: `STOP_GAUNTLET` present, `consecutiveFailures >= maxConsecutiveFailures`, or any provider quota/rate-limit error.
+- Respect the stop file, failure brake, rate limits and any configured run cap. Zero means uncapped when the user has authorized continuous operation.
 
 ### `steer "<instruction>"` (Live Steering Between Cycles)
 - Locate `<privateDir>/STEER.md` (never interrupt a running cycle unless the user explicitly asks).
@@ -87,7 +87,7 @@ Parse the user's invocation into one of six modes:
     --out-json "<OUT_DIR>/audit.json" `
     --out-html "<OUT_DIR>/audit.html"
   ```
-- Report per-cycle pass rate, Codex + Antigravity API-equivalent spend, compaction count, 7-day quota rhythm, and git/worktree/salvage hygiene.
+- Report estimates with rate assumptions, missing sessions and conflicting records. Use `--first-cycle` and `--last-cycle` for comparisons. Distinguish usage estimates from actual bills.
 
 ### `stop` / `resume` / `salvage`
 - **Stop:** Create `<privateDir>/STOP_GAUNTLET` (allows any in-flight cycle to finish cleanly without launching `N+1`).

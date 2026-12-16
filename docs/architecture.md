@@ -26,7 +26,7 @@ Long single-thread autonomous loops suffer from quadratic context growth and rep
 | **Director (Stage 0, 1, 4, 5)** | `gemini-4-neon` (`high`) | Vision acuity, holistic art-direction critique, clean orchestration |
 | **Builder (Stage 2 & 3c Polish)** | `gpt-6.3-astra` (`high`, `default` tier) | Deep shader/graphics/engine implementation discipline, low hallucination |
 | **Blind Judge (Stage 3b)** | `gemini-4-neon` (`high`, fresh thread) | Ruthless, uncontaminated visual evaluation against studio craft standards |
-| **Release Packager (Stage 4b)** | `gpt-6.3-astra` (`medium`, 5m cap) | Fast, accurate `.webp` conversion, `compare.html`, and player release notes |
+| Release showcase | `scripts/build_release_showcase.py` | Generate the comparison, images and release notes locally from a reviewed spec. Skip for local merges. |
 
 Using `serviceTier: "default"` on Codex avoids unnecessary quota multipliers while keeping full `high` reasoning depth for shaders, compute passes, and scene geometry.
 

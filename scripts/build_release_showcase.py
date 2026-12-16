@@ -100,8 +100,11 @@ def render_compare_html(spec: dict) -> str:
         alt_a = v.get("altAfter", f"{lbl} · {tag}")
         img_tags.append(f'<img src="view{i + 1}-before.webp" alt="{esc(alt_b)}" class="left" draggable="false"{hidden_attr}>')
         img_tags.append(f'<img src="view{i + 1}-after.webp" alt="{esc(alt_a)}" class="right" draggable="false"{hidden_attr}>')
-        d_url = v.get("drivePath", "/?drive")
-        d_lbl = v.get("driveLabel", f"Drive {lbl}")
+        d_url = v.get("drivePath")
+        d_lbl = v.get("driveLabel", f"Open {lbl}")
+        if not d_url:
+            drive_links.append('<span class="drive" hidden></span>')
+            continue
         drive_links.append(f'<a class="drive" href="{esc(d_url)}"{hidden_attr}>{esc(d_lbl)}</a>')
 
     init_caption = views[hero_idx].get("caption", "")
@@ -155,13 +158,18 @@ def render_readme_md(spec: dict, diff_shortstat: str) -> str:
     views = spec["views"]
     compare_url = f"{base_url}/releases/{tag}/compare.html"
     hero_url = f"{base_url}/releases/{tag}/hero.jpg"
+    if not base_url:
+        compare_url = f"https://github.com/{gh_repo}/tree/{tag}/public/releases/{tag}"
+        hero_url = f"https://raw.githubusercontent.com/{gh_repo}/{tag}/public/releases/{tag}/hero.jpg"
 
     action_links = []
     for v in views[:2]:
-        d_path = v.get("drivePath", "/?drive")
-        d_lbl = v.get("driveLabel", f"Drive {v.get('label', 'View')}")
+        d_path = v.get("drivePath")
+        if not d_path or not base_url:
+            continue
+        d_lbl = v.get("driveLabel", f"Open {v.get('label', 'View')}")
         action_links.append(f"[{d_lbl}]({base_url}{d_path})")
-    action_links.append(f"[Drag across matched views]({compare_url})")
+    action_links.append(f"[Matched views]({compare_url})")
 
     hero_alt = spec.get("heroAlt", f"{title} ({tag})")
     guide = spec.get("guide", "")
@@ -248,9 +256,13 @@ def main() -> int:
         spec["projectName"] = cfg["gameName"]
     if not spec.get("githubRepo") and cfg.get("githubRepo"):
         spec["githubRepo"] = cfg["githubRepo"]
-    if not spec.get("baseUrl") and cfg.get("baseUrl"):
-        spec["baseUrl"] = cfg["baseUrl"]
-    missing = [k for k in ("projectName", "githubRepo", "baseUrl") if not spec.get(k)]
+    spec["baseUrl"] = (spec.get("baseUrl") or spec.get("liveUrl") or cfg.get("liveUrl") or cfg.get("baseUrl") or "")
+    if cfg.get("primaryRenderer"):
+        spec.setdefault("renderBadge", cfg["primaryRenderer"])
+    required = ["projectName", "githubRepo"]
+    if cfg.get("releaseMode") != "github-only":
+        required.append("baseUrl")
+    missing = [k for k in required if not spec.get(k)]
     if missing:
         print(f"ERROR: missing required release metadata {missing} (supply in release_spec.json or --config gauntlet.json)", file=sys.stderr)
         return 2
@@ -262,25 +274,11 @@ def main() -> int:
         print("ERROR: spec.views must contain at least 1 view", file=sys.stderr)
         return 2
 
+    if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", tag):
+        print("ERROR: invalid tag", file=sys.stderr)
+        return 2
     rel_pub = repo / "public" / "releases" / tag
     rel_doc = repo / "docs" / "releases" / tag
-    rel_pub.mkdir(parents=True, exist_ok=True)
-    rel_doc.mkdir(parents=True, exist_ok=True)
-
-    hero_idx = int(spec.get("heroIndex", 0))
-    if not (0 <= hero_idx < len(views)):
-        hero_idx = 0
-
-    for i, v in enumerate(views):
-        b_src, a_src = Path(v["before"]).resolve(), Path(v["after"]).resolve()
-        if not b_src.is_file() or not a_src.is_file():
-            print(f"ERROR: missing view image {b_src} / {a_src}", file=sys.stderr)
-            return 2
-        convert_webp(b_src, rel_pub / f"view{i + 1}-before.webp")
-        convert_webp(a_src, rel_pub / f"view{i + 1}-after.webp")
-        if i == hero_idx:
-            make_hero_jpg(a_src, rel_pub / "hero.jpg")
-
     # Compute git shortstat from prevTag..HEAD if prevTag exists
     diff_shortstat = spec.get("diffShortstat", "")
     if not diff_shortstat:
@@ -301,6 +299,23 @@ def main() -> int:
         for h in leaks:
             print("  -", h, file=sys.stderr)
         return 4
+
+    rel_pub.mkdir(parents=True, exist_ok=True)
+    rel_doc.mkdir(parents=True, exist_ok=True)
+
+    hero_idx = int(spec.get("heroIndex", 0))
+    if not (0 <= hero_idx < len(views)):
+        hero_idx = 0
+
+    for i, v in enumerate(views):
+        b_src, a_src = Path(v["before"]).resolve(), Path(v["after"]).resolve()
+        if not b_src.is_file() or not a_src.is_file():
+            print(f"ERROR: missing view image {b_src} / {a_src}", file=sys.stderr)
+            return 2
+        convert_webp(b_src, rel_pub / f"view{i + 1}-before.webp")
+        convert_webp(a_src, rel_pub / f"view{i + 1}-after.webp")
+        if i == hero_idx:
+            make_hero_jpg(a_src, rel_pub / "hero.jpg")
 
     (rel_pub / "compare.html").write_text(cmp_html, encoding="utf-8")
     (rel_doc / "README.md").write_text(readme_md, encoding="utf-8")

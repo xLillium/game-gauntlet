@@ -19,6 +19,7 @@ and verifies zero unresolved {{...}} template placeholders remain.
 from __future__ import annotations
 
 import argparse
+from gallery_payload import IGNORE
 import json
 import re
 import shutil
@@ -62,50 +63,21 @@ def render_template(template_path: Path, variables: dict[str, str]) -> str:
 
 
 def build_release_instructions(cfg: dict) -> str:
-    mode = cfg.get("releaseMode", "github-only")
-    live_url = cfg.get("liveUrl", "")
-    repo_path = cfg["repoPath"]
-    build_cmd = cfg["buildCmd"]
-    test_cmd = cfg["testCmd"]
-    default_branch = cfg.get("defaultBranch", "main")
-    compare_tpl = str((RESOURCES_DIR / "compare.template.html").resolve())
-
+    mode = cfg["releaseMode"]
+    branch = cfg["defaultBranch"]
+    merge = (f"1. Merge the reviewed SHA cleanly into `{branch}`. Verify `{cfg['testCmd']}` and "
+             f"`{cfg['buildCmd']}`. Record the result in private state and roadmap.")
     if mode == "merge-only":
-        return (
-            f"1. Merge Builder's worktree branch cleanly into `{default_branch}` in `{repo_path}`, verify `{test_cmd}` and `{build_cmd}` pass, push `origin {default_branch}`, and reset `mergesSinceRelease: 0` in `STATE.md`.\n"
-            "2. Check off landed technique(s) in `craft-roadmap.md`, log reusable patterns/trade-offs in `LESSONS.md`, commit & push private ops, prune the merged worktree, and delete temporary capture folders."
-        )
-
-    vercel_steps = ""
-    verify_steps = ""
+        return merge + "\n2. Keep the merge local. Skip packaging, publishing, remote pushes and gallery deployment."
+    showcase = SKILL_ROOT / "scripts" / "build_release_showcase.py"
+    config = Path(cfg["privateDir"]) / "gauntlet.json"
+    lines = [merge,
+        f'2. Prepare a private release spec with `tag`, `prevTag`, `title`, matched `views`, guide, verification and trade-offs. Run `python "{showcase}" --repo "{cfg["repoPath"]}" --config "{config}" --spec "<private-spec.json>"`. Add `--bump-version` only for npm projects. Inspect the output for private data.',
+        f'3. Commit only reviewed public files, rebuild, complete release verification, then push `origin {branch}`.']
     if mode == "vercel+github":
-        vercel_steps = (
-            "   - Deploy production build to Vercel (`vercel build --prod --yes` then `vercel deploy --prebuilt --prod --yes`).\n"
-        )
-        if live_url:
-            verify_steps = (
-                f"4. Verify both `{live_url.rstrip('/')}/` and `{live_url.rstrip('/')}/releases/<tag>/compare.html` return HTTP `200`.\n"
-            )
-        else:
-            verify_steps = "4. Verify the deployed production URL and `/releases/<tag>/compare.html` return HTTP `200`.\n"
-    else:
-        verify_steps = "4. Confirm the GitHub Release and release notes rendered cleanly.\n"
-
-    stage4b = (
-        f"  2. **Stage 4b — Delegate Interactive Release Showcase (`medium`, 5 min cap):**\n"
-        f"     - Call `delegate_task` with `{cfg['packagerProvider']}` / `{cfg['packagerModel']}` (`reasoningEffort: \"{cfg['packagerEffort']}\"`, `serviceTier: \"{cfg['builderTier']}\"`, shared checkout — NO worktree, NO browser run, NO new QA scripts).\n"
-        f"     - Hand the packager: `<tag>`, `<prev_tag>`, exact BEFORE/AFTER image paths, deep links (if any), Blind Judge verdict & honest trade-offs, and `git diff --stat`.\n"
-        f"     - Generate compressed `.webp` BEFORE/AFTER pairs + `hero.jpg` in `public/releases/<tag>/`, clone `public/releases/<tag>/compare.html` from `{compare_tpl}`, and write `docs/releases/<tag>/README.md` with player viewing guide, engineering table, honest trade-offs, and source diff link. **Keep all private ops filenames/paths out of public release notes.**\n"
-        f"  3. Commit ONLY public game & release files in `{repo_path}`, run `{build_cmd}`, push `origin {default_branch}`:\n"
-        f"{vercel_steps}"
-        f"     - Publish `gh release create <tag> --title \"<tag> · <short evocative title>\" --notes-file docs/releases/<tag>/README.md`.\n"
-        f"  {verify_steps}"
-        f"  5. Update `manifest.json` (`releaseTag`) and re-run `record_cycle_archive.py`, commit & push inside `{cfg['privateDir']}`, prune the merged worktree, and delete temporary capture folders."
-    )
-    return (
-        f"  1. Merge Builder's worktree branch cleanly into `{default_branch}` in `{repo_path}`, verify `{test_cmd}` passes, bump version to `<tag>`, reset `mergesSinceRelease: 0` in `STATE.md`, check off landed technique(s) in `craft-roadmap.md`, and log reusable patterns in `LESSONS.md`.\n"
-        f"{stage4b}"
-    )
+        lines.append('4. Run `vercel build --prod --yes` and `vercel deploy --prebuilt --prod --yes`. Verify the home and comparison URLs.')
+    lines.append('Publish `gh release create <tag> --title "<tag> · <title>" --notes-file docs/releases/<tag>/README.md`. Verify the release, then append the private release event and reset the merge counter.')
+    return "\n".join(lines)
 
 
 def update_git_exclude(repo_path: Path) -> bool:
@@ -203,8 +175,20 @@ def build_config(args: argparse.Namespace) -> dict:
     if isinstance(hard_bans, str):
         hard_bans = [b.strip() for b in hard_bans.split(";") if b.strip()]
 
+    url = pick("liveUrl", args.live_url, "") or cfg.get("baseUrl", "")
     return {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
+        "baseUrl": url,
+        "verifyFastCmd": pick("verifyFastCmd", args.verify_fast_cmd, ""),
+        "perfQuickCmd": pick("perfQuickCmd", args.perf_quick_cmd, ""),
+        "perfFullCmd": pick("perfFullCmd", args.perf_full_cmd, ""),
+        "fuzzerCmd": pick("fuzzerCmd", args.fuzzer_cmd, cfg.get("fuzzCmd", "")),
+        "featureMapPath": pick("featureMapPath", args.feature_map_path, "feature-map.json"),
+        "scoutViews": int(pick("scoutViews", args.scout_views, 6)),
+        "scoutReads": int(pick("scoutReads", args.scout_reads, 10)),
+        "sweepViews": int(pick("sweepViews", args.sweep_views, 4)),
+        "maxCyclesPerRun": int(pick("maxCyclesPerRun", args.max_cycles_per_run, 0)),
+        "judgeKeyPath": str(private_dir / "tmp" / "cycle-<N>-round-<R>-group-<G>.key.json"),
         "slug": slug,
         "gameName": game_name,
         "repoPath": str(repo_path),
@@ -212,7 +196,7 @@ def build_config(args: argparse.Namespace) -> dict:
         "defaultBranch": pick("defaultBranch", args.default_branch, "main"),
         "t3ProjectId": pick("t3ProjectId", args.project_id, "<SET_T3_PROJECT_ID>"),
         "githubRepo": pick("githubRepo", args.github_repo, ""),
-        "liveUrl": pick("liveUrl", args.live_url, ""),
+        "liveUrl": url,
         "roadmapPreset": pick("roadmapPreset", args.roadmap_preset, "3d-aaa-graphics"),
         "releaseMode": pick("releaseMode", args.release_mode, "github-only"),
         "releaseEveryNMerges": int(pick("releaseEveryNMerges", args.release_every, 2)),
@@ -247,9 +231,6 @@ def build_config(args: argparse.Namespace) -> dict:
         "builderTier": pick("builderTier", args.builder_tier, "default"),
         "builderCapMinutes": int(pick("builderCapMinutes", args.builder_cap, 45)),
         "polishCapMinutes": int(pick("polishCapMinutes", args.polish_cap, 8)),
-        "packagerProvider": pick("packagerProvider", args.packager_provider, "codex"),
-        "packagerModel": pick("packagerModel", args.packager_model, "gpt-6.3-astra"),
-        "packagerEffort": pick("packagerEffort", args.packager_effort, "medium"),
         "maxConsecutiveFailures": int(pick("maxConsecutiveFailures", args.max_failures, 3)),
         "skillRoot": str(SKILL_ROOT),
         "createdAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -278,6 +259,15 @@ def main() -> None:
     ap.add_argument("--scope-mission", type=str)
     ap.add_argument("--test-cmd", type=str)
     ap.add_argument("--build-cmd", type=str)
+    ap.add_argument("--verify-fast-cmd")
+    ap.add_argument("--perf-quick-cmd")
+    ap.add_argument("--perf-full-cmd")
+    ap.add_argument("--fuzzer-cmd", "--fuzz-cmd")
+    ap.add_argument("--feature-map-path")
+    ap.add_argument("--scout-views", type=int)
+    ap.add_argument("--scout-reads", type=int)
+    ap.add_argument("--sweep-views", type=int)
+    ap.add_argument("--max-cycles-per-run", type=int)
     ap.add_argument("--dev-url", type=str)
     ap.add_argument("--preview-url", type=str)
     ap.add_argument("--capture-cmd", type=str)
@@ -293,9 +283,9 @@ def main() -> None:
     ap.add_argument("--builder-tier", type=str)
     ap.add_argument("--builder-cap", type=int)
     ap.add_argument("--polish-cap", type=int)
-    ap.add_argument("--packager-provider", type=str)
-    ap.add_argument("--packager-model", type=str)
-    ap.add_argument("--packager-effort", type=str)
+    ap.add_argument("--packager-provider", help=argparse.SUPPRESS)
+    ap.add_argument("--packager-model", help=argparse.SUPPRESS)
+    ap.add_argument("--packager-effort", help=argparse.SUPPRESS)
     ap.add_argument("--max-failures", type=int)
     ap.add_argument("--force", action="store_true", help="Overwrite existing private ops files")
     ap.add_argument("--create-private-repo", action="store_true", help="Git init private dir and push private GitHub repo <owner>/<slug>-private")
@@ -307,6 +297,15 @@ def main() -> None:
     private_dir = Path(cfg["privateDir"])
     repo_path = Path(cfg["repoPath"])
     cycles_dir = private_dir / "cycles"
+    if private_dir.is_relative_to(repo_path) or repo_path.is_relative_to(private_dir):
+        ap.error("Public and private directories must be separate")
+    if not (4 <= cfg["scoutViews"] <= 6 and 1 <= cfg["scoutReads"] <= 10
+            and 1 <= cfg["sweepViews"] <= 4 and cfg["maxCyclesPerRun"] >= 0):
+        ap.error("Invalid scouting, sweep or run budget")
+    if cfg["releaseMode"] not in ("github-only", "vercel+github", "merge-only"):
+        ap.error("Unknown release mode")
+    if cfg["releaseMode"] == "merge-only" and (args.vercel_gallery or args.create_private_repo):
+        ap.error("Local merge-only mode cannot publish")
 
     if private_dir.exists() and (private_dir / "gauntlet.json").exists() and not args.force:
         raise SystemExit(f"Error: {private_dir / 'gauntlet.json'} already exists. Pass --force to overwrite.")
@@ -318,6 +317,16 @@ def main() -> None:
     audit_script = str((SKILL_ROOT / "scripts" / "audit_gauntlet.py").resolve())
 
     variables = {
+        "SCRIPTS_DIR": str(SKILL_ROOT / "scripts"),
+        "HOOKS": "\n".join(f"- {k} = `{cfg[k] or 'disabled'}`" for k in
+                           ("verifyFastCmd","perfQuickCmd","perfFullCmd","fuzzerCmd","featureMapPath")),
+        "SCOUT_VIEWS": str(cfg["scoutViews"]),
+        "SCOUT_READS": str(cfg["scoutReads"]),
+        "SWEEP_VIEWS": str(cfg["sweepViews"]),
+        "DEPLOY_FLAG": " --no-deploy" if cfg["releaseMode"] == "merge-only" else "",
+        "MERGE_PUSH": "Keep all changes local." if cfg["releaseMode"] == "merge-only" else "Push the verified branch to origin.",
+        "RUN_CAP": str(cfg["maxCyclesPerRun"]),
+        "JUDGE_KEY": cfg["judgeKeyPath"],
         "SLUG": cfg["slug"],
         "GAME_NAME": cfg["gameName"],
         "REPO_PATH": cfg["repoPath"],
@@ -377,8 +386,10 @@ def main() -> None:
         (private_dir / rel_name).write_text(content, encoding="utf-8")
 
     (cycles_dir / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
+    (cycles_dir / ".vercelignore").write_text(IGNORE, encoding="utf-8")
+    (private_dir / "tmp").mkdir(exist_ok=True)
     (private_dir / ".gitignore").write_text(
-        ".vercel/\n.env.local\n__pycache__/\n*.tmp\nSTOP_GAUNTLET\n",
+        ".vercel/\n.env.local\ntmp/\n*.key.json\n_active_judge_key.json\n__pycache__/\n*.tmp\nSTOP_GAUNTLET\n",
         encoding="utf-8",
     )
 

@@ -28,12 +28,15 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 ### Stage 0 — Pre-flight & Kill-Switch Check (2 min)
 1. **Kill-switch check:** If `{{PRIVATE_DIR}}\STOP_GAUNTLET` exists, stop immediately without launching another cycle.
 2. Check `git status` on `{{DEFAULT_BRANCH}}` in `{{REPO_PATH}}` (must be clean; pull if needed) and verify no lingering dev/preview/capture/DCC GPU job for `{{SLUG}}` is running.
-3. Read `{{PRIVATE_DIR}}\AGENTS.md`, `STATE.md`, `LESSONS.md`, `STEER.md` (if present), and `craft-roadmap.md`, and run `git branch --list "salvage/*"` in `{{REPO_PATH}}`.
+3. Run `python "{{SCRIPTS_DIR}}/cycle_brief.py" --private-dir "{{PRIVATE_DIR}}" --repo "{{REPO_PATH}}" --cycle <N> --rotate`. Stop on errors. Read the compact briefing, local AGENTS instructions, active steering, hot lessons and relevant roadmap sections. Consult history only for specific questions.
+
+Project hooks run in the corresponding checkout. Skip disabled hooks and report their coverage as unavailable. Resolve feature maps relative to private ops.
+{{HOOKS}}
 
 ---
 
 ### Stage 1 — Director Scout & Pick (5 min)
-1. Boot `{{DEFAULT_BRANCH}}` on `{{DEV_URL}}` and capture fresh live **`{{PRIMARY_RENDERER}}`** views (`captureMode: {{CAPTURE_MODE}}`), then immediately stop that local server.
+1. Capture 4–{{SCOUT_VIEWS}} fresh `{{PRIMARY_RENDERER}}` views on `{{DEFAULT_BRANCH}}` using `{{DEV_URL}}` where supported. Rotate locations and conditions with the briefing. Limit pre-selection to {{SCOUT_READS}} targeted source reads including repeats. Record `{"views":["id", "..."],"reads":["path", "..."],"exception":"specific scope and reason if needed"}` in private `tmp/scout-<N>.json`. Validate with `python "{{SCRIPTS_DIR}}/cycle_brief.py" --private-dir "{{PRIVATE_DIR}}" --check-scout "<scout-file>"`. Preserve mandatory regression evidence after selection, even if it needs additional captures.
    - Configured capture recipe: `{{CAPTURE_CMD}}`
 2. Inspect the live frames ruthlessly against target visual/gameplay references and **THE BAR** above.
 3. **Obey `STEER.md` (Creative Director Priority) & `LESSONS.md` Cooldowns:**
@@ -41,14 +44,16 @@ All orchestration, memory, and visual archive files live strictly outside the ga
    - **Bespoke Requests:** If `STEER.md` has an unchecked Bespoke Request (something not in `craft-roadmap.md`) and no higher-priority active theme blocks it, scope 1 clean slice toward that deliverable.
    - **Freeze / Taste Guardrails:** Never alter systems listed under `Freeze / Taste Guardrails` in `STEER.md`.
    - **Anti-Rot Salvage Check:** If `git branch --list "salvage/*"` contains an active `AFTER`-winning `salvage/cycle-<N>-<slug>` branch `<= 2` cycles old with a localized fixable root cause (and no overriding `STEER.md` directive), evaluate it **first** — either rebase & finish it in this cycle before shared files drift (deleting the salvage branch once merged), OR explicitly mark it `DROPPED` in `LESSONS.md` and delete the branch so zero salvage branches ever rot silently.
-   - **Periodic Studio Polish Sweep (every `{{POLISH_SWEEP_EVERY_N}}` feature cycles):** Check `cyclesSincePolishSweep` in `STATE.md` and `## Open Polish Debt` in `LESSONS.md`. When `cyclesSincePolishSweep >= {{POLISH_SWEEP_EVERY_N}}` AND `>= 3` unchecked items exist under `## Open Polish Debt` (and no urgent `STEER.md` Active Theme overrides it), run a **1-cycle Studio Polish Sweep**: select the top **3–5 highest-visibility unchecked polish-debt items** across the game, bundle them into ONE focused worktree pass, verify all affected views blind, check them off `[x]` in `LESSONS.md`, and reset `cyclesSincePolishSweep: 0` in `STATE.md`.
+   - **Periodic Studio Polish Sweep (every `{{POLISH_SWEEP_EVERY_N}}` feature cycles):** Check `cyclesSincePolishSweep` in `STATE.md` and `## Open Polish Debt` in `LESSONS.md`. When `cyclesSincePolishSweep >= {{POLISH_SWEEP_EVERY_N}}` AND `>= 3` unchecked items exist under `## Open Polish Debt` (and no urgent `STEER.md` Active Theme overrides it), run a **1-cycle Studio Polish Sweep**: select the top **highest-visibility unchecked polish-debt items** across the game, bundle them into ONE focused worktree pass, verify all affected views blind, after all reviews pass check them off `[x]` in `LESSONS.md`, and reset `cyclesSincePolishSweep: 0` in `STATE.md`.
+     Keep each blind sweep group to {{SWEEP_VIEWS}} matched views at most. Defer lower-priority debt or split essential coverage into independent groups. Require every group to pass, use the lowest score and combine all regressions. Use one fresh Judge per group per round. Keep historical references outside blind comparisons.
    - **Cooldowns:** NEVER repeat a recently failed approach from `LESSONS.md` unless you are explicitly solving its logged root cause with a materially stronger design.
 4. Pick **EXACTLY ONE** high-impact, player-visible upgrade — honoring `STEER.md` first, else the single biggest gap standing between our current build and THE BAR — and pair it with **1–3 specific unchecked techniques from `{{PRIVATE_DIR}}\craft-roadmap.md`** using their exact professional craft vocabulary (or the active Bespoke Request).
    - **Select the lightest accurate Gate Mode for this cycle's pillar:**
      - `still-views` *(default for visuals/lighting/materials/water/world)*: 2–3 pixel-locked `{{PRIMARY_RENDERER}}` PNGs (`before_1..3.png`).
      - `motion-clip` *(for game feel, camera lag/FOV/shake, physics/suspension, hitstop, VFX, animation)*: 1 deterministic `5–6 s` `720p@30fps` scripted clip (`before_clip.webm` / `.mp4`) replaying a fixed input sequence + compact `before_telemetry.json` (<= 30 lines: input latency, physics/slip/hitstop stats, FPS p99).
      - `audio-tap` *(for engine sound, footsteps, spatial audio, reverb, Doppler, SFX/music)*: 1 deterministic `6–8 s` `.wav` clip (`before_audio.wav`) tapped headlessly from `AudioContext` (`MediaStreamDestination` + `--autoplay-policy=no-user-gesture-required`) + `before_audio_stats.json` (RMS, peak dBFS, clipping count, trigger timings).
-     - `playtest-verify` *(for core gameplay loops, AI, controls, UI flow)*: deterministic Playwright bot playtest (`before_scorecard.json`: reachability, 0 softlocks, AI/gameplay invariants, FPS p99) + 1 short `5 s` clip + 1–2 visual-regression guard PNGs.
+     - `playtest-verify` for deterministic gameplay checks with a scorecard, clip and regression stills.
+     - `perf-verify` only with a full measurement hook. Collect full matched BEFORE and AFTER telemetry and parity stills under identical conditions. Baseline budget misses establish the comparison. Require complete telemetry, visual parity, a measurable gain and a passing candidate. A visual tie is expected here. Map the overall winner by telemetry.
    - **Hard bans:**
 {{HARD_BANS_BULLETS}}
 5. Capture the deterministic **BEFORE** artifacts for the chosen Gate Mode into `{{CAPTURE_TMP_DIR}}/` (recording exact camera coordinates / URLs / scripted input sequence / seed so AFTER matches 1:1). Delete any extra scouting captures outside `{{CAPTURE_TMP_DIR}}/` and ensure zero local servers remain running before Stage 2.
@@ -72,10 +77,11 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 ---
 
 ### Stage 3 — Capture AFTER, Recalibrated Blind Judge & 1-Shot Polish Band (5–15 min)
-1. In Builder's worktree, verify `{{TEST_CMD}}` and `{{BUILD_CMD}}` pass. Serve the built output on `{{PREVIEW_URL}}`, capture the **exact same 1:1 AFTER artifacts** for this cycle's Gate Mode (`still-views` `after_1..3.png`, `motion-clip` `after_clip.*` + telemetry, `audio-tap` `after_audio.wav` + stats, or `playtest-verify` scorecard + clip + regression stills), and **immediately stop the preview server**.
+1. Run enabled `verifyFastCmd`, `{{TEST_CMD}}` and `{{BUILD_CMD}}` in the worktree. Serve the built output at `{{PREVIEW_URL}}` where applicable. Before judging each round run `perfQuickCmd` or, for `perf-verify`, `perfFullCmd`. Repeat the matched captures with identical settings. Save the raw outputs privately. Stop on failed checks. Run `fuzzerCmd` on sweeps with a recorded seed, separately from performance tests. Stop any servers you started.
+   - Before delegating, prepare each group using `python "{{SCRIPTS_DIR}}/prepare_blind_judge.py" prepare --before <files> --after <files> --out-dir "<fresh-dir>" --key-file "{{JUDGE_KEY}}"`. Substitute the cycle, round and group. Add `--sweep` for sweeps. Use `--media-before/--media-after` and `--telemetry-before/--telemetry-after` for other matched inputs. Keep the key and private logs out of the Judge folder.
 2. Call `delegate_task` to spawn a **fresh Blind Judge** (`providerInstanceId: "{{DIRECTOR_PROVIDER}}"`, `model: "{{DIRECTOR_MODEL}}"`, `options: [{ "id": "thought_level", "value": "{{DIRECTOR_THOUGHT_LEVEL}}" }]`, no worktree needed):
    - **Strict Blind Protocol & Neutral Rubric:** Do **NOT** reveal which artifacts are Before vs After, and do **NOT** pass Builder's chat, diff stats, or self-reported claims. **NEVER frame the evaluation rubric as *"improved X vs. flawed Y"* (e.g., *"clearer glass vs. unnatural milky haze"* or *"crisp borders vs. blurry splats"*)** — directional framing leaks which candidate is `AFTER` and triggers confirmation bias. Give the judge ONLY neutral surface/domain areas to inspect purely for real-world photorealism, lighting coherence, and physical material plausibility.
-   - Use `scripts/prepare_blind_judge.py prepare` to cryptographically randomize Before and After into `cand_a_*` and `cand_b_*` (keeping the sealed `key.json` outside the judge's directory, and revealing afterward with `prepare_blind_judge.py reveal`). Instruct the judge to inspect them natively via `read_file` (images for `still-views`, video clips + anonymized telemetry A/B for `motion-clip`, `.wav` files + anonymized RMS/clipping stats for `audio-tap`, or playtest clip + anonymized scorecard + regression stills for `playtest-verify`) and grade **this focused pass on its own craft merits**:
+   - Share only randomized candidate paths. Evaluate matched views, relevant media and sanitized telemetry using the project's intended style. Reveal only after a verdict with `python "{{SCRIPTS_DIR}}/prepare_blind_judge.py" reveal --key-file "{{JUDGE_KEY}}" --judge-winner "<Candidate A|Candidate B|TIE>"`. Request these fields from each Judge.
      1. `WINNER`: `Candidate A` | `Candidate B` | `TIE` — which looks unmistakably better, more cohesive, tactile, and closer to studio craft in live play.
      2. `SCORE` (**1 to 10** — calibrated for iterative studio craft):
         - `1–4` = worse, visual regression, broken/artificial slop, or negligible/indistinguishable
@@ -92,8 +98,8 @@ All orchestration, memory, and visual archive files live strictly outside the ga
    - **`PASS_RELEASED`:** Judge picked AFTER **AND** `SCORE >= 7/10` **AND** `SEVERE_DEFECTS: NONE` **AND** `PRIOR_PILLAR_REGRESSION: NONE` **AND** no unfixed clipping/glare defect.
    - **`PASS_MERGED`:** Judge picked AFTER **AND** `SCORE == 6/10` **AND** `SEVERE_DEFECTS: NONE` **AND** `PRIOR_PILLAR_REGRESSION: NONE` **AND** no distracting visual regressions/clipping.
    - **`POLISH` (Max 1 retry per cycle):** Judge picked AFTER **AND** `SCORE >= 5/10` **AND** `SEVERE_DEFECTS: NONE` (or only 1–2 localized clipping/glare defects) **AND** either a fixable `PRIOR_PILLAR_REGRESSION` OR 1–2 concrete `FIXABLE_TRADEOFFS`:
-     - **Stage 3c — 1-Shot Polish Pass ({{POLISH_CAP_MIN}} min cap):** Send **ONE** concise follow-up message (`t3_thread_send`) to Builder's existing `childThreadId` (keeping the exact same worktree and warm cache) listing ONLY the Blind Judge's exact `PRIOR_PILLAR_REGRESSION` / `FIXABLE_TRADEOFFS` to fix while preserving what won. Keep tests & build green and commit on the worktree branch.
-     - Re-capture AFTER artifacts, then run **ONE brand-new** `delegate_task` Blind Judge (never reuse the old judge thread).
+     - Before changing any artifacts, record round 1 using Step 4.0 with `--receipt-only` and require success. **Stage 3c — 1-Shot Polish Pass ({{POLISH_CAP_MIN}} min cap):** Send **ONE** concise follow-up message (`t3_thread_send`) to Builder's existing `childThreadId` (keeping the exact same worktree and warm cache) listing ONLY the Blind Judge's exact `PRIOR_PILLAR_REGRESSION` / `FIXABLE_TRADEOFFS` to fix while preserving what won. Keep tests & build green and commit on the worktree branch.
+     - Repeat Stage 3 on the repaired build with fresh keys, output directories and one new Judge per required group. Repeat every required regression check.
      - After Round 2, route strictly to `PASS_RELEASED`, `PASS_MERGED`, or `FAIL` (never polish twice; if `PRIOR_PILLAR_REGRESSION` still remains after Round 2, reject and pin `salvage/cycle-<N>-<slug>`!).
    - **`HARD_FAIL`:** BEFORE wins, `TIE`, `SCORE <= 4/10`, OR **systemic/structural** severe defects (broken lighting/renderer, missing core geometry, widespread clipping across the scene) → skip polish and go straight to Stage 4 FAIL.
 
@@ -104,10 +110,10 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 #### Step 4.0 — Record Visual Archive (MANDATORY ON EVERY CYCLE — PASS, MERGED, OR FAIL)
 Before deleting `{{CAPTURE_TMP_DIR}}/`, ALWAYS archive the matched BEFORE/AFTER frames and Blind Judge verdict into the private visual comparator gallery:
 1. Write `{{CAPTURE_TMP_DIR}}/manifest.json` with:
-   `{ "cycle": <N>, "title": "<short evocative title>", "gateMode": "still-views|motion-clip|audio-tap|playtest-verify", "verdict": "PASS_RELEASED|PASS_MERGED|POLISH_PASS|FAIL|HARD_FAIL", "score": "<X/10>", "winner": "AFTER|BEFORE|TIE", "defects": "NONE|...", "releaseTag": "<vX.Y.Z or empty>", "branch": "<branch @ short-sha>", "summary": "<1-2 sentence verdict summary>", "views": [{ "label": "1 · <View>", "before": "<abs path before_1.png>", "after": "<abs path after_1.png>", "win": "<what improved>", "caveat": "<trade-offs / gate notes>" }], "media": [{ "type": "video|audio", "label": "<Clip Label>", "before": "<abs path before_clip.webm|before_audio.wav>", "after": "<abs path after_clip.webm|after_audio.wav>", "win": "<what improved>", "caveat": "<notes>" }] }` (omit `media` on pure `still-views` cycles; `views` may be empty on pure `audio-tap` cycles).
+   Use the schema in `{{SCRIPTS_DIR}}/../references/receipts.md`. Include `cycle`, `round`, `title`, actual `gateMode`, `verdict`, `winner`, `score`, `summary`, `baseCommit`, `candidateCommit`, `directorThreadId`, `builderThreadId`, `models`, `judges`, `scout`, `sweep`, matched `views`/`media` and raw `evidence`. Retain all measured attempts. Keep secrets and key files out of the manifest.
 2. Run:
-   `python "{{ARCHIVE_SCRIPT}}" --private-dir "{{PRIVATE_DIR}}" --manifest "{{CAPTURE_TMP_DIR}}/manifest.json"`
-   This saves compressed JPEGs (and any matched video/audio Before/After clips) to `{{PRIVATE_DIR}}\cycles\cycle-<N>\`, generates `compare.html`, rebuilds `{{PRIVATE_DIR}}\cycles\index.html`, and automatically deploys `cycles/` to Vercel if linked.
+   `python "{{ARCHIVE_SCRIPT}}" --private-dir "{{PRIVATE_DIR}}" --manifest "{{CAPTURE_TMP_DIR}}/manifest.json"{{DEPLOY_FLAG}}`
+   Verify the write-once private `runs/cycle-<N>/round-<R>/receipt.json` before cleanup. Only the final archive updates the gallery. Use the allowlisted uploader only when linked and authorized. Append a separate `{"cycle":<N>,"event":"release","releaseTag":"<tag>"}` manifest after successful publication. Append rescues with their own evidence.
 3. **Update `STEER.md` & `## Open Polish Debt` (in `LESSONS.md`):**
    - When steered: increment `cyclesSpent` on any active Theme; mark a Theme `SATISFIED` (moving it to History) ONLY if `maxCycles` is reached OR the Blind Judge confirmed the theme now hits studio bar (`>= 8/10` with zero major gaps left in that theme). Check `[x]` on a Bespoke Request ONLY when its complete deliverable passes and merges.
    - On any `PASS_RELEASED` / `PASS_MERGED`: if the Blind Judge noted non-trivial `MINOR_POLISH_DEBT`, append 1 structured unchecked bullet (`- [ ] [Cycle #N · <view>] <file(s)>: <symptom>`) under `## Open Polish Debt` in `LESSONS.md` and increment `cyclesSincePolishSweep` in `STATE.md` (or check off `[x]` all resolved items and reset `cyclesSincePolishSweep: 0` after a Studio Polish Sweep cycle).
@@ -116,11 +122,12 @@ Before deleting `{{CAPTURE_TMP_DIR}}/`, ALWAYS archive the matched BEFORE/AFTER 
 Check `mergesSinceRelease` in `{{PRIVATE_DIR}}\STATE.md`. Release mode is **`{{RELEASE_MODE}}`** (auto-cut release every `{{RELEASE_EVERY_N_MERGES}}` compounding merges).
 
 - **Branch A — FULL RELEASE (`PASS_RELEASED`, OR `PASS_MERGED` when `mergesSinceRelease + 1 >= {{RELEASE_EVERY_N_MERGES}}`):**
+For a public release run the enabled `perfFullCmd` and `fuzzerCmd` separately on the final build before publishing. Reuse an existing clean result only for identical build, settings and seed. Record elapsed time and results. Any failure blocks shipping.
 {{RELEASE_BRANCH_A_STEPS}}
 
 - **Branch B — COMPOUNDING MERGE WITHOUT PUBLIC RELEASE (`PASS_MERGED` when `mergesSinceRelease + 1 < {{RELEASE_EVERY_N_MERGES}}`):**
-  1. Merge Builder's worktree branch cleanly into `{{DEFAULT_BRANCH}}`, verify `{{TEST_CMD}}` + `{{BUILD_CMD}}` pass, and push `origin {{DEFAULT_BRANCH}}` (NO version bump or public release yet — let clean `6/10` craft wins compound until the next merge or `>=7/10` leap cuts a release).
-  2. Increment `mergesSinceRelease` in `STATE.md`, check off landed technique(s) in `craft-roadmap.md`, log reusable pattern in `LESSONS.md`, commit & push inside `{{PRIVATE_DIR}}`.
+  1. Merge the reviewed SHA into `{{DEFAULT_BRANCH}}` and verify `{{TEST_CMD}}` and `{{BUILD_CMD}}`. {{MERGE_PUSH}}
+  2. Increment `mergesSinceRelease` in `STATE.md`, check off landed technique(s) in `craft-roadmap.md`, log reusable pattern in `LESSONS.md`, commit private changes in inside `{{PRIVATE_DIR}}`.
   3. Prune the merged worktree and delete temporary capture folders.
 
 - **Branch C — REJECT (`FAIL` after Polish, or `HARD_FAIL`):**
@@ -128,7 +135,7 @@ Check `mergesSinceRelease` in `{{PRIVATE_DIR}}\STATE.md`. Release mode is **`{{R
   2. **Worktree & branch hygiene (NEVER lose an `AFTER`-winning commit):**
      - If `WINNER == AFTER` (even on `FAIL` / `HARD_FAIL`), ALWAYS create branch `salvage/cycle-<N>-<slug>` pointing to Builder's commit before removing the worktree (`git worktree remove --force <path>`).
      - Only delete the branch outright when `BEFORE` won, `TIE`, or the build was structurally broken (`SCORE <= 4/10` systemic failure) — remove the worktree and delete its temporary branch.
-  3. **Record Institutional Memory:** Append 1 structured row to `{{PRIVATE_DIR}}\LESSONS.md` (Root Cause, What Worked, Hard Guardrail, Cooldown) + 1 concise bullet in `STATE.md`, commit & push `{{PRIVATE_DIR}}` (including `cycles/cycle-<N>/` and `cycles/index.html`).
+  3. **Record Institutional Memory:** Append 1 structured row to `{{PRIVATE_DIR}}\LESSONS.md` (Root Cause, What Worked, Hard Guardrail, Cooldown) + 1 concise bullet in `STATE.md`, commit private changes in `{{PRIVATE_DIR}}` (including `cycles/cycle-<N>/` and `cycles/index.html`).
   4. Delete temporary capture folders.
 
 ---
@@ -139,7 +146,8 @@ Check `mergesSinceRelease` in `{{PRIVATE_DIR}}\STATE.md`. Release mode is **`{{R
    - `{{PRIVATE_DIR}}\STOP_GAUNTLET` exists.
    - `consecutiveFailures >= {{MAX_CONSECUTIVE_FAILURES}}` (reset to `0` on `PASS_RELEASED` or `PASS_MERGED`; increment by `1` on `FAIL`/`HARD_FAIL`).
    - Either provider returned a quota or rate-limit error during this cycle.
+   - The run has reached its configured limit ({{RUN_CAP}} cycles, 0 means uncapped). Carry the count forward on every handoff. Require explicit relay authorization and a valid project ID.
 3. **Otherwise (user-authorized continuous relay):** Call `t3_thread_launch` on project `{{T3_PROJECT_ID}}` (`runtimeMode: "full-access"`, `interactionMode: "default"`, inheriting `{{DIRECTOR_MODEL}}` `{{DIRECTOR_THOUGHT_LEVEL}}`) with:
    - `title`: `"{{GAME_NAME}} Gauntlet — Cycle #<N+1>"`
-   - `message`: `"Read {{PRIVATE_DIR_ESCAPED}}\\gauntlet-prompt.md and execute Cycle #<N+1> (consecutiveFailures=<F>, uncapped). The user explicitly authorizes Stage 5 baton handoff via t3_thread_launch upon completion."`
+   - `message`: `"Read {{PRIVATE_DIR_ESCAPED}}\\gauntlet-prompt.md and execute Cycle #<N+1> (consecutiveFailures=<F>, completedInRun=<count>, maxCyclesPerRun={{RUN_CAP}}). The user explicitly authorizes Stage 5 baton handoff via t3_thread_launch upon completion."`
 4. End this thread cleanly with a brief final summary including the verbatim link to Cycle `#(N+1)`.
