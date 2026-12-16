@@ -29,7 +29,7 @@ class History(unittest.TestCase):
         self.raw.write_text('{"label":"private-only"}')
         self.meta=self.cycles/'cycle-3'/'meta.json'
         self.round=dict(cycle=3,round=1,title='Orchard',gateMode='still-views',verdict='POLISH',
-                        winner='AFTER',score='5/10',baseCommit='aa',candidateCommit='bb',
+                        scout=dict(views=['a','b','c','d'],reads=[]),winner='AFTER',score='5/10',baseCommit='aa',candidateCommit='bb',
                         models={'director':'model-1','builder':'model-2'},directorThreadId='main',
                         builderThreadId='build',judges=[dict(threadId='jud',model='model-1',
                         score=5,feedback='Fix roof',verdict='POLISH')],
@@ -46,7 +46,10 @@ class History(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.record(dict(self.round,score='9/10'),receipt_only=True)
         self.raw.write_text('{"label":"second"}')
-        self.record(dict(self.round,round=2,verdict='FAIL'))
+        with self.assertRaisesRegex(ValueError,'fresh Judge'):
+            self.record(dict(self.round,round=2,verdict='FAIL'))
+        self.record(dict(self.round,round=2,verdict='FAIL',judges=[
+            dict(self.round['judges'][0],threadId='second',verdict='FAIL')]))
         self.record(dict(self.round,round=2,event='rescue',candidateCommit='cc',
                          verdict='POLISH_PASS',score='7/10',rescuedInCycle=5))
         self.record(dict(cycle=3,event='release',releaseTag='v1'))
@@ -56,6 +59,7 @@ class History(unittest.TestCase):
         self.assertEqual(len(list(root.glob('*/receipt.json'))),4)
         self.assertIn('private-only',(root/'round-1'/'data_raw.json').read_text())
         self.assertIn('second',(root/'round-2'/'data_raw.json').read_text())
+        self.assertIn('v1',(self.meta.parent/'compare.html').read_text('utf-8'))
 
     def test_partial_inputs_do_not_damage_gallery(self):
         m={k:v for k,v in self.round.items() if k not in ('round','gateMode')}

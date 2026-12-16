@@ -9,6 +9,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from scouting import check_scout, settings
+
 
 def digest(path: Path) -> str:
     with path.open('rb') as f:
@@ -29,11 +31,17 @@ def validate_round(m: dict) -> None:
     if m.get('round') not in (1, 2):
         raise ValueError('round must be 1 or 2')
     for key in ('gateMode', 'verdict', 'winner', 'score', 'baseCommit', 'candidateCommit',
-                'directorThreadId', 'builderThreadId', 'models', 'judges'):
+                'directorThreadId', 'builderThreadId', 'models', 'judges', 'scout'):
         if not m.get(key):
             raise ValueError('Round receipt requires '+key)
+    if m['gateMode'] not in ('still-views','motion-clip','audio-tap','playtest-verify','perf-verify'):
+        raise ValueError('Unknown gate mode')
     if not isinstance(m['models'], dict) or not all(m['models'].get(role) for role in ('director','builder')):
         raise ValueError('models must identify director and builder')
+    if m['verdict'] not in ('PASS_MERGED','PASS_RELEASED','POLISH_PASS','POLISH','FAIL','HARD_FAIL'):
+        raise ValueError('Unknown round verdict')
+    if m['winner'] not in ('BEFORE','AFTER','TIE'):
+        raise ValueError('Unknown winner')
     if not isinstance(m['judges'], list):
         raise ValueError('Expected list of judges')
     for j in m['judges']:
@@ -48,10 +56,13 @@ def validate_round(m: dict) -> None:
     if m['round']==2 and m.get('verdict')=='POLISH':
         raise ValueError('No third round')
     if m.get('sweep'):
+        if len({j['threadId'] for j in m['judges']}) != len(m['judges']):
+            raise ValueError('Each sweep group needs a fresh Judge')
         groups=[j.get('views', []) for j in m['judges']]
         if any(not 1<=len(g)<=4 for g in groups) or sorted(i for g in groups for i in g)!=list(range(1,len(m.get('views',[]))+1)):
             raise ValueError('Sweep reviews must cover every view once, in groups of at most four')
-    if 'PASS' in m['verdict'] and any(j['verdict'] not in ('PASS_MERGED','PASS_RELEASED','POLISH_PASS') for j in m['judges']):
+    if 'PASS' in m['verdict'] and (m['winner']!='AFTER' or any(
+            j['verdict'] not in ('PASS_MERGED','PASS_RELEASED','POLISH_PASS') for j in m['judges'])):
         raise ValueError('A failed review group cannot be averaged away')
 
 
@@ -71,9 +82,19 @@ def write_round(private: Path, m: dict, *, source: Path | None = None) -> Path:
             raise ValueError('Event requires a release tag or commit')
     elif 'round' in m:
         validate_round(m)
+        check_scout(m['scout'],private)
+        if m.get('sweep') and any(len(j['views'])>settings(private)[0][2] for j in m['judges']):
+            raise ValueError('Exceeded configured sweep budget')
         event='round-'+str(m['round'])
-        if m['round']==2 and not (root/'round-1'/'receipt.json').is_file():
-            raise ValueError('Save the first round before sending a repair')
+        if m['round']==2:
+            first=root/'round-1'/'receipt.json'
+            if not first.is_file():
+                raise ValueError('Save the first round before sending a repair')
+            prior=json.loads(first.read_text('utf-8'))
+            if prior['verdict']!='POLISH' or any(prior[k]!=m[k] for k in ('gateMode','baseCommit','builderThreadId')):
+                raise ValueError('Polish requires the same baseline, gate and warm Builder')
+            if {j['threadId'] for j in prior['judges']} & {j['threadId'] for j in m['judges']}:
+                raise ValueError('Polish requires a fresh Judge')
     else:
         event='legacy'
     with tempfile.TemporaryDirectory(dir=root,prefix='.record-') as tmp:
@@ -81,6 +102,8 @@ def write_round(private: Path, m: dict, *, source: Path | None = None) -> Path:
         stage.mkdir()
         hashes={}
         def archive(src: Path, label: str) -> str:
+            if src.name.endswith('.key.json') or src.name=='_active_judge_key.json':
+                raise ValueError('Sealed keys are temporary, never receipt evidence')
             if not src.is_file() or not re.fullmatch(r'[A-Za-z0-9_-]+',label):
                 raise ValueError(f'Invalid evidence {label}: {src}')
             name=label+src.suffix.lower()

@@ -178,7 +178,7 @@ def build_gallery_html(
             "media": media_out,
         })
 
-    data_json = json.dumps(payload, ensure_ascii=False).replace("</script>", "<\\/script>")
+    data_json = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
     safe_title = html.escape(title)
     safe_sub = html.escape(subtitle)
 
@@ -876,7 +876,11 @@ def record_manifest(cycles_dir,manifest_path,*,max_width=DEFAULT_MAX_WIDTH,quali
         preserve_original(private,dest,m)
         write_round(private,m)
         previous["releaseTag"]=m["releaseTag"]
-        atomic_write(dest/"meta.json",json.dumps(previous,indent=2,ensure_ascii=False)+"\n")
+        updated=json.dumps(previous,indent=2,ensure_ascii=False)+"\n"
+        page=build_gallery_html(cycles_dir,[dict(previous,_dir=dest.name)],
+            title=f"Cycle #{n} — {previous['title']}",subtitle=previous['verdict'])
+        atomic_write(dest/"meta.json",updated)
+        atomic_write(dest/"compare.html",page.replace(dest.name+"/",""))
         return
     if receipt_only:
         preserve_original(private,dest,m)

@@ -64,7 +64,7 @@ def extract_section(md: str, heading_prefix: str) -> str:
 
 
 def _cycle_num(line: str) -> int:
-    m = re.search(r"#(\d+)", line)
+    m = re.search(r"^(?:- Cycle #|\|\s*#?)(\d+)", line)
     return int(m.group(1)) if m else -1
 
 
@@ -113,7 +113,7 @@ def rotate_memory(private_dir: Path, keep_state: int = 3, keep_ledger: int = 5) 
             table_hdr, rows, post = [], [], []
             in_rows = False
             for ln in rest:
-                if ln.startswith("| #") or re.match(r"^\|\s*#?\d+\s*\|", ln):
+                if not post and re.match(r"^\|\s*#?\d+\s*\|", ln):
                     in_rows = True
                     rows.append(ln)
                 elif not in_rows and ln.startswith("|"):
@@ -161,10 +161,21 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Stage 0 compact cycle brief and memory rotator")
     ap.add_argument("--private-dir", required=True, help="Path to private ops directory")
     ap.add_argument("--repo", default="", help="Path to game repo (for git status / salvage check)")
+    ap.add_argument("--cycle", type=int, help="Suggest a rotating set of live views for this cycle")
+    ap.add_argument("--check-scout", type=Path, help="Validate a preselection views/reads log")
     ap.add_argument("--rotate", action="store_true", help="Rotate old STATE.md / LESSONS.md entries to archive/")
     args = ap.parse_args()
 
     priv = Path(args.private_dir).resolve()
+    if (priv/"STOP_GAUNTLET").exists():
+        print("STOP_GAUNTLET present. Stopping before memory rotation.")
+        return 1
+    if args.check_scout:
+        import json
+        from scouting import check_scout
+        check_scout(json.loads(args.check_scout.read_text("utf-8-sig")),priv)
+        print("Scout log OK")
+        return 0
     if args.rotate:
         acts = rotate_memory(priv)
         for a in acts:
@@ -216,6 +227,9 @@ def main() -> int:
     print(f"Hot file sizes: STATE={state_p.stat().st_size if state_p.is_file() else 0}B | LESSONS={lessons_p.stat().st_size if lessons_p.is_file() else 0}B")
     print(f"Last cycle    : {latest_cycle[:220]}{'...' if len(latest_cycle) > 220 else ''}")
     print("\n--- Active STEER.md ---")
+    if args.cycle:
+        from scouting import rotation
+        rotation(priv,args.cycle)
     if active_theme:
         for ln in active_theme.splitlines()[:14]:
             print(ln)

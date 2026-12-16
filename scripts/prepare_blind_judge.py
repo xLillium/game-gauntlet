@@ -53,7 +53,8 @@ DEANON_KEYS = {
     "url", "baseurl", "port", "host",
     "version", "tag", "releasetag", "branch", "sha", "commit", "head",
     "stillpaths", "stills", "out", "outdir", "path", "filepath", "workdir", "worktree",
-    "label", "candidate", "role",
+    "label", "candidate", "role", "buildid", "basecommit", "candidatecommit", "evidence",
+    "directorthreadid", "builderthreadid", "threadid", "runid", "judges", "keyfile", "winner",
 }
 
 
@@ -223,7 +224,8 @@ def cmd_prepare(args: argparse.Namespace) -> int:
         "createdAt": datetime.now(timezone.utc).isoformat(),
         "sanity": sanity_reports,
     }
-    key_file.write_text(json.dumps(key_payload, indent=2), encoding="utf-8")
+    with key_file.open("x", encoding="utf-8") as sealed:
+        json.dump(key_payload, sealed, indent=2)
 
     # Print ONLY blinded output for the Director to hand to the Blind Judge (key stays sealed!)
     zero_diff_fail = bool(
@@ -237,7 +239,6 @@ def cmd_prepare(args: argparse.Namespace) -> int:
         "views": blinded_views,
         "media": blinded_media,
         "telemetry": blinded_telemetry,
-        "sanity": sanity_reports,
     }
     print(json.dumps(public_out, indent=2))
     if not all(s["ok"] for s in sanity_reports):
