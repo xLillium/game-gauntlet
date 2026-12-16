@@ -7,7 +7,7 @@ Reads:
   2. Codex sessions in BOTH ~/.codex/archived_sessions/ AND ~/.codex/sessions/**/*.jsonl
      (tokens, compactions, API-equivalent cost, and exact rate_limits quota rhythm)
   3. Antigravity usage cache (~/.t3/userdata/usage-antigravity-cache-v1.json)
-     using min(ts)/max(ts) per conversation
+     using unique response identifiers and read-only T3 project lineage
   4. Optional target git repo hygiene (git status, worktrees, salvage/* branches)
 
 Outputs a concise terminal summary plus optional --out-json and standalone dark-mode --out-html report.
@@ -21,7 +21,7 @@ import json
 import os
 import subprocess
 import sys
-from collections import defaultdict
+from usage_ledger import reconcile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -36,13 +36,10 @@ def parse_ts(s: str | None) -> datetime | None:
     if not s:
         return None
     try:
-        return datetime.fromisoformat(s.replace("Z", "+00:00"))
+        value = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
     except ValueError:
         return None
-
-
-def calc_cost(u: int, c: int, o: int, rates: tuple[float, float, float]) -> float:
-    return (u * rates[0] + c * rates[1] + o * rates[2]) / 1e6
 
 
 def load_cycles(private_dir: Path) -> list[dict]:
@@ -64,209 +61,6 @@ def load_cycles(private_dir: Path) -> list[dict]:
             print(f"Warning: skipping {mp}: {exc}", file=sys.stderr)
     rows.sort(key=lambda r: int(r.get("cycle", 0)))
     return rows
-
-
-def scan_codex_sessions(
-    codex_home: Path,
-    start_utc: datetime,
-    match_tokens: list[str],
-    rates: tuple[float, float, float],
-) -> tuple[list[dict], list[dict]]:
-    files: set[Path] = set()
-    arch = codex_home / "archived_sessions"
-    if arch.is_dir():
-        files.update(arch.glob("*.jsonl"))
-    sess = codex_home / "sessions"
-    if sess.is_dir():
-        files.update(sess.rglob("*.jsonl"))
-
-    sessions_out: list[dict] = []
-    quota_points: list[dict] = []
-
-    tokens_lower = [t.lower() for t in match_tokens if t]
-
-    for fp in sorted(files):
-        try:
-            mtime = datetime.fromtimestamp(fp.stat().st_mtime, tz=timezone.utc)
-            if mtime < start_utc - timedelta(hours=2):
-                continue
-        except OSError:
-            continue
-
-        first_ts: datetime | None = None
-        last_ts: datetime | None = None
-        cwd = ""
-        prompt = ""
-        calls = uncached = cached = out_tok = reas_tok = peak = cmp_n = 0
-        prev_tot = None
-        ctx_seq: list[int] = []
-        file_quota: list[dict] = []
-
-        try:
-            with fp.open("r", encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    try:
-                        ev = json.loads(line)
-                    except Exception:
-                        continue
-                    ts = parse_ts(ev.get("timestamp"))
-                    if ts:
-                        if first_ts is None or ts < first_ts:
-                            first_ts = ts
-                        if last_ts is None or ts > last_ts:
-                            last_ts = ts
-                    et = ev.get("type")
-                    pl = ev.get("payload") or {}
-                    if et == "session_meta":
-                        cwd = pl.get("cwd", cwd) or cwd
-                    elif et == "turn_context" and not cwd and pl.get("cwd"):
-                        cwd = pl["cwd"]
-                    elif et == "response_item" and not prompt and pl.get("role") == "user":
-                        for c in pl.get("content", []):
-                            t = c.get("text", "") if isinstance(c, dict) else ""
-                            if t and "AGENTS.md" not in t[:100] and "<environment_context>" not in t[:60] and "<permissions" not in t[:60]:
-                                prompt = t[:200]
-                                break
-                    elif et == "event_msg":
-                        ptype = pl.get("type")
-                        if ptype == "context_compacted":
-                            cmp_n += 1
-                        elif ptype == "token_count":
-                            rl = pl.get("rate_limits")
-                            if rl and ts and ts >= start_utc:
-                                prim = rl.get("primary") or {}
-                                sec = rl.get("secondary") or {}
-                                file_quota.append({
-                                    "ts": ts.isoformat(),
-                                    "primary_pct": prim.get("used_percent"),
-                                    "primary_win_min": prim.get("window_minutes"),
-                                    "secondary_pct": sec.get("used_percent"),
-                                    "secondary_win_min": sec.get("window_minutes"),
-                                })
-                            info = pl.get("info")
-                            if not info:
-                                continue
-                            tot = info.get("total_token_usage")
-                            lu = info.get("last_token_usage")
-                            if not tot or not lu:
-                                continue
-                            sig = (
-                                tot.get("input_tokens", 0),
-                                tot.get("cached_input_tokens", 0),
-                                tot.get("output_tokens", 0),
-                            )
-                            if sig == prev_tot:
-                                continue
-                            prev_tot = sig
-                            calls += 1
-                            inp = int(lu.get("input_tokens", 0))
-                            cin = int(lu.get("cached_input_tokens", 0))
-                            uncached += max(0, inp - cin)
-                            cached += cin
-                            out_tok += int(lu.get("output_tokens", 0))
-                            reas_tok += int(lu.get("reasoning_output_tokens", 0))
-                            ctx_seq.append(inp)
-                            peak = max(peak, inp)
-        except OSError:
-            continue
-
-        if not first_ts or not last_ts or last_ts < start_utc or calls == 0:
-            continue
-
-        hay = f"{cwd} {prompt}".lower()
-        if tokens_lower and not any(tok in hay for tok in tokens_lower):
-            continue
-        # Only attribute T3-delegated Gauntlet sessions (exclude unrelated manual threads in same repo)
-        is_delegated = "[t3 code: the agent in t3 thread" in prompt.lower() or "gauntlet" in prompt.lower() or "stage 4b" in prompt.lower()
-        if not is_delegated:
-            continue
-
-        cmp_n = max(cmp_n, sum(1 for i in range(1, len(ctx_seq)) if ctx_seq[i] < ctx_seq[i - 1] * 0.6))
-        dur_m = max(0.0, (last_ts - first_ts).total_seconds() / 60.0)
-        role = "Stage4b" if (calls <= 20 and dur_m < 6.0) else "Builder"
-        sessions_out.append({
-            "file": fp.name,
-            "start": first_ts,
-            "end": last_ts,
-            "dur_m": dur_m,
-            "role": role,
-            "calls": calls,
-            "u": uncached,
-            "c": cached,
-            "o": out_tok,
-            "r": reas_tok,
-            "peak": peak,
-            "cmp": cmp_n,
-            "cost": calc_cost(uncached, cached, out_tok, rates),
-        })
-        quota_points.extend(file_quota)
-
-    quota_points.sort(key=lambda q: q["ts"])
-    return sessions_out, quota_points
-
-
-def scan_antigravity_cache(
-    cache_path: Path,
-    start_utc: datetime,
-    exclude_ids: set[str],
-    rates: tuple[float, float, float],
-    match_tokens: list[str] | None = None,
-) -> list[dict]:
-    if not cache_path.is_file():
-        return []
-    try:
-        raw = json.loads(cache_path.read_text(encoding="utf-8"))
-    except Exception:
-        return []
-    start_ms = int(start_utc.timestamp() * 1000)
-    tokens_lower = [t.lower() for t in (match_tokens or []) if t]
-    out: list[dict] = []
-    for dbp, entry in (raw.get("databases") or {}).items():
-        cid = Path(dbp).stem
-        if cid in exclude_ids:
-            continue
-        rows = entry.get("c") or []
-        if not rows:
-            continue
-        ts_vals = [r[0] for r in rows if isinstance(r, list) and len(r) >= 7]
-        if not ts_vals:
-            continue
-        ts0_ms, ts1_ms = min(ts_vals), max(ts_vals)
-        if ts0_ms < start_ms:
-            continue
-        # Filter strictly by project slug in transcript so unrelated meta-threads / other games are never overcounted
-        if tokens_lower:
-            tp = Path(dbp).parent.parent / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
-            if tp.is_file():
-                try:
-                    head = tp.read_text(encoding="utf-8", errors="replace")[:12000].lower()
-                    if not any(tok in head for tok in tokens_lower):
-                        continue
-                except OSError:
-                    pass
-        ts0 = datetime.fromtimestamp(ts0_ms / 1000.0, tz=timezone.utc)
-        ts1 = datetime.fromtimestamp(ts1_ms / 1000.0, tz=timezone.utc)
-        u = sum(int(r[3]) for r in rows if len(r) >= 7)
-        c = sum(int(r[4]) for r in rows if len(r) >= 7)
-        o = sum(int(r[6]) for r in rows if len(r) >= 7)
-        peak = max((int(r[3]) + int(r[4]) for r in rows if len(r) >= 7), default=0)
-        dur_m = max(0.0, (ts1 - ts0).total_seconds() / 60.0)
-        role = "Judge" if (len(rows) <= 30 and dur_m < 8.0) else "Director"
-        out.append({
-            "id": cid[:8],
-            "start": ts0,
-            "end": ts1,
-            "dur_m": dur_m,
-            "role": role,
-            "calls": len(rows),
-            "u": u,
-            "c": c,
-            "o": o,
-            "peak": peak,
-            "cost": calc_cost(u, c, o, rates),
-        })
-    out.sort(key=lambda x: x["start"])
-    return out
 
 
 def check_repo_hygiene(repo_path: Path | None) -> dict:
@@ -410,7 +204,7 @@ def build_html_report(summary: dict) -> str:
       <div class="kpi-sub">Combined: ${agg['totalCost']:.2f} (${agg['avgCycleCost']:.2f}/cycle)</div>
     </div>
     <div class="kpi">
-      <div class="kpi-lbl">Codex Quota Rhythm</div>
+      <div class="kpi-lbl">Account-wide Codex quota</div>
       <div class="kpi-val">{agg['quotaDeltaPct'] if agg['quotaDeltaPct'] is not None else 'N/A'}{'%' if agg['quotaDeltaPct'] is not None else ''}</div>
       <div class="kpi-sub">{html.escape(q_sub)}</div>
     </div>
@@ -427,6 +221,9 @@ def build_html_report(summary: dict) -> str:
   </div>
   <div class="card">
     <div class="card-title">Repository &amp; Worktree Hygiene</div>
+    <p class="sub">API-equivalent estimates per million tokens (uncached, cached, output)
+    {html.escape(json.dumps(summary['pricingPerMillionUncachedCachedOutput']))}. Quota observations are account-wide.</p>
+    <pre class="sub" style="white-space:pre-wrap;overflow-wrap:anywhere">{html.escape(json.dumps(summary['coverage'],indent=2))}</pre>
     <div class="hyg">{''.join(f'<span>{html.escape(x)}</span>' for x in hyg_lines)}</div>
   </div>
 </div>
@@ -439,7 +236,11 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Forensic telemetry and hygiene audit for a Game Gauntlet project.")
     ap.add_argument("--private-dir", type=Path, help="Game's private ops directory (or set GAUNTLET_PRIVATE_DIR)")
     ap.add_argument("--repo-dir", type=Path, help="Optional game repo path (auto-detected from gauntlet.json)")
-    ap.add_argument("--repo-slug", type=str, help="Substring filter for Codex sessions (auto-detected from gauntlet.json or dir name)")
+    ap.add_argument("--repo-slug", type=str, help="Project slug for exact workspace matching (auto-detected from gauntlet.json or dir name)")
+    ap.add_argument("--project-id",help="T3 project ID override")
+    ap.add_argument("--t3-db",type=Path,default=Path.home()/".t3"/"userdata"/"statev2.sqlite")
+    ap.add_argument("--first-cycle",type=int,default=1)
+    ap.add_argument("--last-cycle",type=int)
     ap.add_argument("--since", type=str, help="ISO UTC start timestamp (default: earliest archived cycle - 1h)")
     ap.add_argument("--codex-home", type=Path, default=Path.home() / ".codex")
     ap.add_argument("--agy-cache", type=Path, default=Path.home() / ".t3" / "userdata" / "usage-antigravity-cache-v1.json")
@@ -465,7 +266,7 @@ def main() -> None:
     game_name = cfg.get("gameName") or slug
     repo_dir = args.repo_dir or (Path(cfg["repoPath"]) if cfg.get("repoPath") else None)
 
-    cycles = load_cycles(private_dir)
+    cycles = [c for c in load_cycles(private_dir) if int(c["cycle"])>=args.first_cycle and (args.last_cycle is None or int(c["cycle"])<=args.last_cycle)]
     if args.since:
         start_utc = parse_ts(args.since)
         if not start_utc:
@@ -475,34 +276,18 @@ def main() -> None:
     else:
         start_utc = datetime.now(timezone.utc) - timedelta(hours=24)
 
-    match_tokens = [slug]
-    if game_name and game_name.lower() != slug.lower():
-        match_tokens.append(game_name)
-
-    cx_sessions, quota_points = scan_codex_sessions(
-        args.codex_home.expanduser(), start_utc, match_tokens, DEFAULT_PRICING["builder"]
-    )
-    ag_sessions = scan_antigravity_cache(
-        args.agy_cache.expanduser(), start_utc, set(args.exclude_conv_id), DEFAULT_PRICING["director"], match_tokens
-    )
-
-    # Attribute sessions to cycles with strict non-overlapping deduplication
-    cycle_rows = []
-    used_cx: set[str] = set()
-    used_ag: set[str] = set()
-    prev_end = start_utc.timestamp()
-    for idx, c in enumerate(cycles):
-        end_ts = c["_ts"].timestamp() + 10
-        win_start = prev_end
-        prev_end = end_ts
-        cxb = [x for x in cx_sessions if x["file"] not in used_cx and win_start <= x["start"].timestamp() < end_ts and x["role"] == "Builder"]
-        cx4 = [x for x in cx_sessions if x["file"] not in used_cx and win_start <= x["start"].timestamp() < end_ts + 240 and x["role"] == "Stage4b"]
-        agd = [x for x in ag_sessions if x["id"] not in used_ag and win_start <= x["start"].timestamp() < end_ts and x["role"] == "Director"]
-        agj = [x for x in ag_sessions if x["id"] not in used_ag and win_start <= x["start"].timestamp() < end_ts and x["role"] == "Judge"]
-        for x in cxb + cx4:
-            used_cx.add(x["file"])
-        for x in agd + agj:
-            used_ag.add(x["id"])
+    if args.since:
+        cycles=[c for c in cycles if c["_ts"]>=start_utc]
+    ledger,quota_points,coverage=reconcile(args,private_dir,cfg,cycles,slug,repo_dir,DEFAULT_PRICING)
+    cx_sessions=[x for x in ledger if x["provider"]=="codex"]
+    ag_sessions=[x for x in ledger if x["provider"]=="antigravity"]
+    cycle_rows=[]
+    for idx,c in enumerate(cycles):
+        n=int(c["cycle"])
+        cxb=[x for x in cx_sessions if x["cycle"]==n and x["role"]!="Stage4b"]
+        cx4=[x for x in cx_sessions if x["cycle"]==n and x["role"]=="Stage4b"]
+        agd=[x for x in ag_sessions if x["cycle"]==n and x["role"]!="Judge"]
+        agj=[x for x in ag_sessions if x["cycle"]==n and x["role"]=="Judge"]
         cx_b_cost = sum(x["cost"] for x in cxb)
         cx_4b_cost = sum(x["cost"] for x in cx4)
         ag_dir_cost = sum(x["cost"] for x in agd)
@@ -526,11 +311,9 @@ def main() -> None:
         })
 
     # Reconciled totals strictly over attributed, deduplicated sessions
-    attr_cx = [x for x in cx_sessions if x["file"] in used_cx]
-    attr_ag = [x for x in ag_sessions if x["id"] in used_ag]
-    tot_cx_cost = round(sum(x["cost"] for x in attr_cx), 2)
-    tot_ag_cost = round(sum(x["cost"] for x in attr_ag), 2)
-    tot_cost = round(tot_cx_cost + tot_ag_cost, 2)
+    tot_cx_cost = round(sum(x["cost"] for x in cx_sessions), 2)
+    tot_ag_cost = round(sum(x["cost"] for x in ag_sessions), 2)
+    tot_cost = round(sum(x["cost"] for x in ledger), 2)
     passed = sum(1 for r in cycle_rows if "pass" in r["verdict"].lower())
     released = sum(1 for r in cycle_rows if r["releaseTag"] or "release" in r["verdict"].lower())
     failed = len(cycle_rows) - passed
@@ -556,6 +339,9 @@ def main() -> None:
         "privateDir": str(private_dir),
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sinceUtc": start_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "coverage": coverage,
+        "pricingPerMillionUncachedCachedOutput": DEFAULT_PRICING,
+        "sessions": ledger,
         "aggregate": {
             "totalCycles": len(cycle_rows),
             "passedCycles": passed,
@@ -567,6 +353,7 @@ def main() -> None:
             "codexCompactions": sum(x["cmp"] for x in cx_sessions),
             "codexCost": tot_cx_cost,
             "agySessions": len(ag_sessions),
+            "agyCalls": sum(x["calls"] for x in ag_sessions),
             "agyCost": tot_ag_cost,
             "totalCost": tot_cost,
             "avgCycleCost": round(tot_cost / len(cycle_rows), 2) if cycle_rows else 0.0,
@@ -580,6 +367,8 @@ def main() -> None:
     }
 
     print(f"\n=== {game_name} — Game Gauntlet Forensic Audit ===")
+    print("API-equivalent rates per million (uncached, cached, output):",DEFAULT_PRICING)
+    print("Coverage:",json.dumps(coverage))
     print(f"Window since: {summary['sinceUtc']} | Cycles: {len(cycle_rows)} ({passed} pass, {released} released, {failed} failed)")
     print(
         f"Codex: {summary['aggregate']['codexSessions']} sessions, {summary['aggregate']['codexCalls']} calls, "
@@ -588,7 +377,7 @@ def main() -> None:
     )
     print(f"Antigravity: {summary['aggregate']['agySessions']} sessions, ${tot_ag_cost:.2f} API-equiv | Combined: ${tot_cost:.2f}")
     if q_delta is not None:
-        print(f"Codex Quota Rhythm: {q_start:.1f}% -> {q_end:.1f}% (+{q_delta:.1f}% over {q_win} min window)")
+        print(f"Account-wide Codex quota: {q_start:.1f}% -> {q_end:.1f}% (+{q_delta:.1f}% over {q_win} min window)")
     if hygiene["checked"]:
         print(
             f"Repo Hygiene: {len(hygiene['dirtyFiles'])} dirty files | "
