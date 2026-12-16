@@ -52,10 +52,10 @@ This reference defines the exact operational contract for every autonomous Gaunt
 In Builder's worktree, verify `testCmd` and `buildCmd` pass. Serve the built output on `previewUrl`, capture the **exact same 1:1 AFTER artifacts** for this cycle's Gate Mode (`still-views` PNGs, `motion-clip` video + telemetry, `audio-tap` `.wav` + stats, or `playtest-verify` scorecard + clip + regression stills), and **immediately stop the preview server**.
 
 ### 3b. Fresh Blind Multimodal Judge
-Spawn a **brand-new** `delegate_task` (`antigravity` / `gemini-4-neon`, `thought_level: "high"`, no worktree).
-- **Randomize `Candidate A` vs `Candidate B`:** Copy artifacts to anonymized filenames (`cand_A_*`, `cand_B_*`); you keep the key and NEVER reveal which is Before vs After.
+Spawn a **brand-new** `delegate_task` (`antigravity` / `gemini-4-neon`, `thought_level: "high"` or `"xhigh"`, no worktree).
+- **Cryptographic `Candidate A` vs `Candidate B` randomization:** Run `scripts/prepare_blind_judge.py prepare` (`secrets.randbelow(2)`, metadata-stripped `cand_a_*` / `cand_b_*` copies, sealed out-of-dir `key.json`, `--expect-visual-diff` sanity check) and reveal with `prepare_blind_judge.py reveal` after the judge finishes; NEVER reveal which candidate is Before vs After.
 - **Native multimodal inspection:** Tell the judge to inspect the artifacts directly via `read_file` — PNGs for `still-views`, video clips + anonymized telemetry for `motion-clip`, `.wav` files + RMS/clipping stats for `audio-tap`, or playtest clip + anonymized scorecard + regression stills for `playtest-verify`.
-- **Zero contamination:** Never forward Builder's claims, diff stats, or self-reported numbers to the judge.
+- **Zero contamination & Strict Neutral Rubric:** Never forward Builder's claims, diff stats, or self-reported numbers to the judge. **NEVER frame the evaluation rubric as *"improved X vs. flawed Y"* (e.g., *"clearer glass vs. unnatural milky haze"* or *"crisp borders vs. blurry splats"*)** — directional framing leaks which candidate is `AFTER` and triggers confirmation bias. List ONLY neutral surface/domain areas to inspect purely for real-world photorealism, lighting coherence, and physical material plausibility.
 - **Focused-pillar grading rubric:** Ask the judge to grade this focused visual pass on its own merits without penalizing it for unrelated pillars:
   - `WINNER`: `Candidate A` | `Candidate B` | `TIE`
   - `SCORE` (`1–10`):
@@ -65,8 +65,9 @@ Spawn a **brand-new** `delegate_task` (`antigravity` / `gemini-4-neon`, `thought
     - `7–8`: standout studio-grade upgrade clearly felt in live play
     - `9–10`: generational leap
   - `SEVERE_DEFECTS`: `NONE` or explicit **structural / systemic** defects (broken renderer/lighting, missing core geometry, widespread scene-wide clipping, texture corruption)
-  - `PRIOR_PILLAR_REGRESSION`: `NONE` or concrete visible regressions degrading an **already-shipped pillar** (e.g., TAA smearing crisp foreground tarmac/shadows, lighting washing out clean signage). Any non-`NONE` regression caps `SCORE` at `5/10` (must be fixed in 1-shot polish or rejected/salvaged).
-  - `FIXABLE_TRADEOFFS` / `MINOR_POLISH_DEBT`: `NONE` or 1–2 concrete **localized** flaws in the *new* feature (allowed to ship on `>= 6/10`, automatically logged under `## Open Polish Debt` in `LESSONS.md` for the next periodic Studio Polish Sweep).
+  - `OVERCORRECTION_CHECK`: *"Did either candidate over-correct a material or lighting pass to the point it loses physical presence (e.g., glass looking missing/open-air, vanished reflections, erased contact shadows, crushed blacks, or washed-out contrast)?"* Any over-correction that erases physical material presence — **especially on the hero entity or foreground focal surfaces** — MUST be filed under `PRIOR_PILLAR_REGRESSION` (NEVER demoted to `MINOR_POLISH_DEBT`, even if other views in a multi-view sweep look strong).
+  - `PRIOR_PILLAR_REGRESSION`: `NONE` or concrete visible regressions degrading an **already-shipped pillar** (e.g., TAA smearing crisp foreground tarmac/shadows, lighting washing out clean signage, or over-corrected glass losing physical reflections). Any non-`NONE` regression hard-caps Round 1 `SCORE` at `5/10` (must be fixed in 1-shot polish or rejected/salvaged).
+  - `FIXABLE_TRADEOFFS` / `MINOR_POLISH_DEBT`: `NONE` or 1–2 concrete **localized** imperfections in the *new* feature (allowed to ship on `>= 6/10`, automatically logged under `## Open Polish Debt` in `LESSONS.md` for the next periodic Studio Polish Sweep).
   - Per-view `What Improved` + `Trade-Offs`.
 
 ### 3c. 3-Tier Gate, Regression Guard & Warm 1-Shot Polish Band
