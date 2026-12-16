@@ -926,6 +926,15 @@ def main() -> None:
     if args.manifest:
         record_manifest(cycles_dir, args.manifest, max_width=args.max_width, quality=args.quality)
         rebuild_master_index(cycles_dir, title=title, subtitle=subtitle)
+        # Auto-rotate hot STATE.md / LESSONS.md into archive/ so Turn-0 context never bloats
+        brief_script = Path(__file__).resolve().parent / "cycle_brief.py"
+        if brief_script.is_file():
+            try:
+                from cycle_brief import rotate_memory
+                for act in rotate_memory(private_dir):
+                    print(f"[auto-rotate] {act}")
+            except Exception as exc:
+                print(f"Warning: auto-rotate skipped ({exc})", file=sys.stderr)
         should_deploy = not args.no_deploy
     elif args.rebuild_only:
         rebuild_master_index(cycles_dir, title=title, subtitle=subtitle)

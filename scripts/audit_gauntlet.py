@@ -176,6 +176,10 @@ def scan_codex_sessions(
         hay = f"{cwd} {prompt}".lower()
         if tokens_lower and not any(tok in hay for tok in tokens_lower):
             continue
+        # Only attribute T3-delegated Gauntlet sessions (exclude unrelated manual threads in same repo)
+        is_delegated = "[t3 code: the agent in t3 thread" in prompt.lower() or "gauntlet" in prompt.lower() or "stage 4b" in prompt.lower()
+        if not is_delegated:
+            continue
 
         cmp_n = max(cmp_n, sum(1 for i in range(1, len(ctx_seq)) if ctx_seq[i] < ctx_seq[i - 1] * 0.6))
         dur_m = max(0.0, (last_ts - first_ts).total_seconds() / 60.0)
@@ -206,6 +210,7 @@ def scan_antigravity_cache(
     start_utc: datetime,
     exclude_ids: set[str],
     rates: tuple[float, float, float],
+    match_tokens: list[str] | None = None,
 ) -> list[dict]:
     if not cache_path.is_file():
         return []
@@ -214,6 +219,7 @@ def scan_antigravity_cache(
     except Exception:
         return []
     start_ms = int(start_utc.timestamp() * 1000)
+    tokens_lower = [t.lower() for t in (match_tokens or []) if t]
     out: list[dict] = []
     for dbp, entry in (raw.get("databases") or {}).items():
         cid = Path(dbp).stem
@@ -226,8 +232,18 @@ def scan_antigravity_cache(
         if not ts_vals:
             continue
         ts0_ms, ts1_ms = min(ts_vals), max(ts_vals)
-        if ts1_ms < start_ms:
+        if ts0_ms < start_ms:
             continue
+        # Filter by project slug in transcript when available so unrelated projects are never overcounted
+        if tokens_lower:
+            tp = Path(dbp).parent.parent / "brain" / cid / ".system_generated" / "logs" / "transcript.jsonl"
+            if tp.is_file():
+                try:
+                    head = tp.read_text(encoding="utf-8", errors="replace")[:12000].lower()
+                    if not any(tok in head for tok in tokens_lower) and "gauntlet" not in head and "blind judge" not in head:
+                        continue
+                except OSError:
+                    pass
         ts0 = datetime.fromtimestamp(ts0_ms / 1000.0, tz=timezone.utc)
         ts1 = datetime.fromtimestamp(ts1_ms / 1000.0, tz=timezone.utc)
         u = sum(int(r[3]) for r in rows if len(r) >= 7)
@@ -467,20 +483,26 @@ def main() -> None:
         args.codex_home.expanduser(), start_utc, match_tokens, DEFAULT_PRICING["builder"]
     )
     ag_sessions = scan_antigravity_cache(
-        args.agy_cache.expanduser(), start_utc, set(args.exclude_conv_id), DEFAULT_PRICING["director"]
+        args.agy_cache.expanduser(), start_utc, set(args.exclude_conv_id), DEFAULT_PRICING["director"], match_tokens
     )
 
-    # Attribute sessions to cycles by chronological windows ending at each cycle's archive timestamp
+    # Attribute sessions to cycles with strict non-overlapping deduplication
     cycle_rows = []
+    used_cx: set[str] = set()
+    used_ag: set[str] = set()
     prev_end = start_utc.timestamp()
     for idx, c in enumerate(cycles):
-        end_ts = c["_ts"].timestamp() + 120
+        end_ts = c["_ts"].timestamp() + 10
         win_start = prev_end
         prev_end = end_ts
-        cxb = [x for x in cx_sessions if win_start <= x["start"].timestamp() < end_ts and x["role"] == "Builder"]
-        cx4 = [x for x in cx_sessions if win_start <= x["start"].timestamp() < end_ts and x["role"] == "Stage4b"]
-        agd = [x for x in ag_sessions if win_start <= x["start"].timestamp() < end_ts and x["role"] == "Director"]
-        agj = [x for x in ag_sessions if win_start <= x["start"].timestamp() < end_ts and x["role"] == "Judge"]
+        cxb = [x for x in cx_sessions if x["file"] not in used_cx and win_start <= x["start"].timestamp() < end_ts and x["role"] == "Builder"]
+        cx4 = [x for x in cx_sessions if x["file"] not in used_cx and win_start <= x["start"].timestamp() < end_ts + 240 and x["role"] == "Stage4b"]
+        agd = [x for x in ag_sessions if x["id"] not in used_ag and win_start <= x["start"].timestamp() < end_ts and x["role"] == "Director"]
+        agj = [x for x in ag_sessions if x["id"] not in used_ag and win_start <= x["start"].timestamp() < end_ts and x["role"] == "Judge"]
+        for x in cxb + cx4:
+            used_cx.add(x["file"])
+        for x in agd + agj:
+            used_ag.add(x["id"])
         cx_b_cost = sum(x["cost"] for x in cxb)
         cx_4b_cost = sum(x["cost"] for x in cx4)
         ag_dir_cost = sum(x["cost"] for x in agd)
@@ -503,8 +525,11 @@ def main() -> None:
             "total_cost": round(cx_b_cost + cx_4b_cost + ag_dir_cost + ag_j_cost, 2),
         })
 
-    tot_cx_cost = round(sum(x["cost"] for x in cx_sessions), 2)
-    tot_ag_cost = round(sum(x["cost"] for x in ag_sessions), 2)
+    # Reconciled totals strictly over attributed, deduplicated sessions
+    attr_cx = [x for x in cx_sessions if x["file"] in used_cx]
+    attr_ag = [x for x in ag_sessions if x["id"] in used_ag]
+    tot_cx_cost = round(sum(x["cost"] for x in attr_cx), 2)
+    tot_ag_cost = round(sum(x["cost"] for x in attr_ag), 2)
     tot_cost = round(tot_cx_cost + tot_ag_cost, 2)
     passed = sum(1 for r in cycle_rows if "pass" in r["verdict"].lower())
     released = sum(1 for r in cycle_rows if r["releaseTag"] or "release" in r["verdict"].lower())
