@@ -72,9 +72,12 @@ class Bootstrap(unittest.TestCase):
         self.assertEqual(json.loads(revealed)["actualWinner"], "AFTER")
         views = [dict(before=str(images[0]), after=str(images[1]), label="Orchard",
                       win="Clearer trees", caveat="Softer highlights")]
+        perf = self.ops / "tmp/perf.json"
+        perf.write_text('{"fps": 61}')
         manifest = self.ops / "tmp/manifest.json"
         manifest.write_text(json.dumps(dict(cycle=1, round=1, title="Orchard", gateMode="still-views",
             verdict="PASS_RELEASED", score="7/10", winner="AFTER", scout=scout, sweep=True, views=views,
+            evidence={"afterPerf": str(perf)},
             baseCommit="abcdef1", candidateCommit="abcdef2", directorThreadId="private-director",
             builderThreadId="private-builder", models=dict(director="D", builder="B"),
             judges=[dict(threadId="private-review", model="J", score=7, verdict="PASS_RELEASED",
@@ -83,7 +86,7 @@ class Bootstrap(unittest.TestCase):
         self.cli(*archive, "--manifest", manifest, "--no-deploy")
         self.cli(*archive, "--dry-run-deploy")
         receipt = self.ops / "runs/cycle-1/round-1/receipt.json"
-        self.assertEqual(len(json.loads(receipt.read_text("utf-8"))["sha256"]), 2)
+        self.assertEqual(len(json.loads(receipt.read_text("utf-8"))["sha256"]), 3)
         self.assertNotIn("private-review", (self.ops / "cycles/index.html").read_text("utf-8"))
         spec = self.ops / "tmp/spec.json"
         data = dict(tag="v1", prevTag="v0", title="Orchard", views=views, guide="Explore the orchard")
@@ -111,6 +114,10 @@ class Bootstrap(unittest.TestCase):
             self.assertIn(token, prompt)
         for token in ("build_release_showcase.py", "gh release", "push " + chr(96) + "origin"):
             self.assertNotIn(token, prompt)
+        link = self.ops / "cycles/.vercel"
+        link.mkdir()
+        (link / "project.json").write_text("{}")
+        self.cli("record_cycle_archive", "--private-dir", self.ops, "--deploy-only")
         (self.ops / "STOP_GAUNTLET").touch()
         state = self.ops / "STATE.md"
         before = state.read_bytes()

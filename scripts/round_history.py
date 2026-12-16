@@ -83,6 +83,10 @@ def write_round(private: Path, m: dict, *, source: Path | None = None) -> Path:
     elif 'round' in m:
         validate_round(m)
         check_scout(m['scout'],private)
+        config = private / 'gauntlet.json'
+        hooks = json.loads(config.read_text('utf-8-sig')) if config.exists() else {}
+        if hooks.get('perfQuickCmd') and not (m.get('evidence') or {}).get('afterPerf'):
+            raise ValueError('Attach the candidate performance report as afterPerf')
         if m.get('sweep') and any(len(j['views'])>settings(private)[0][2] for j in m['judges']):
             raise ValueError('Exceeded configured sweep budget')
         event='round-'+str(m['round'])

@@ -29,7 +29,7 @@ Store each manifest in private temporary storage. Prepare one key per cycle, rou
 }
 ```
 
-Thread IDs are the usage join keys. Include native run IDs when known. Use absolute evidence paths. Keep raw reports, previous noise attempts, diagnostics and recorded settings as additional named `evidence` files. For `perf-verify`, supply both `beforePerf` and `afterPerf` from the same full profile. For `motion-clip` or `audio-tap`, include a `media` array with `type` of `video` or `audio`, `label`, `before` and `after` paths. For `playtest-verify` attach the clip, regression views and scorecards. The gallery needs views or media. Keep private details out of display fields.
+Thread IDs are the usage join keys. Include native run IDs when known. Use absolute evidence paths. Keep raw reports, previous noise attempts, diagnostics and recorded settings as additional named `evidence` files. When the quick hook is enabled attach `afterPerf` to every round. For `perf-verify`, supply both `beforePerf` and `afterPerf` from the same full profile. For `motion-clip` or `audio-tap`, include a `media` array with `type` of `video` or `audio`, `label`, `before` and `after` paths. For `playtest-verify` attach the clip, regression views and scorecards. The gallery needs views or media. Keep private details out of display fields.
 
 Record every scouting read, including repeats. If the selection budget needs an exception add `scout.exception` with the exact reason and scope. List one-based view indices for every sweep group. Each view belongs to exactly one group. Every group must clear the gate. The lowest score and all reported regressions govern the cycle.
 

@@ -953,6 +953,9 @@ def main() -> None:
     cycles_dir = private_dir / "cycles"
     title, subtitle = load_game_branding(private_dir, args.title, args.subtitle)
 
+    config = private_dir / "gauntlet.json"
+    if config.exists() and json.loads(config.read_text("utf-8-sig")).get("releaseMode") == "merge-only":
+        args.no_deploy = True
     should_deploy = False
     if args.receipt_only and not args.manifest:
         ap.error("--receipt-only requires --manifest")

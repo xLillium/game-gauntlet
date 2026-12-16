@@ -29,7 +29,7 @@ from pathlib import Path
 
 def parse_counters(state_text: str) -> dict[str, str]:
     out = {}
-    m_rel = re.search(r"Current release `([^`]+)`", state_text)
+    m_rel = re.search(r"Current release:?\s+`([^`]+)`", state_text)
     if m_rel:
         out["release"] = m_rel.group(1)
     for key in ["mergesSinceRelease", "cyclesSincePolishSweep", "consecutiveFailures"]:
