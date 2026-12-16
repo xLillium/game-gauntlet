@@ -128,6 +128,14 @@ def sanity_check_pair(before_path: Path, after_path: Path) -> dict:
     return result
 
 
+def key_location(raw: str) -> tuple[Path, bool]:
+    """Accept the old flag spelling, without writing into an upload directory."""
+    original = Path(raw).resolve()
+    if original.name == "_active_judge_key.json" and original.parent.name.lower() == "cycles":
+        return (original.parent.parent / "tmp" / "legacy-active.key.json").resolve(), True
+    return original, False
+
+
 def cmd_prepare(args: argparse.Namespace) -> int:
     if len(args.before) != len(args.after):
         print(f"ERROR: --before ({len(args.before)}) and --after ({len(args.after)}) counts differ", file=sys.stderr)
@@ -143,7 +151,7 @@ def cmd_prepare(args: argparse.Namespace) -> int:
         return 2
 
     out_dir = Path(args.out_dir).resolve()
-    key_file = Path(args.key_file).resolve()
+    key_file, _ = key_location(args.key_file)
     if "cycles" in {part.lower() for part in key_file.parts}:
         print("ERROR: keys must stay outside the gallery in private tmp/", file=sys.stderr)
         return 2
@@ -250,7 +258,10 @@ def cmd_prepare(args: argparse.Namespace) -> int:
 
 
 def cmd_reveal(args: argparse.Namespace) -> int:
-    key_file = Path(args.key_file).resolve()
+    key_file, legacy = key_location(args.key_file)
+    if legacy and not key_file.exists():
+        # A pre-upgrade reveal may still reference its original key.
+        key_file, legacy = Path(args.key_file).resolve(), False
     if not key_file.is_file():
         print(f"ERROR: key file not found: {key_file}", file=sys.stderr)
         return 2
@@ -272,6 +283,9 @@ def cmd_reveal(args: argparse.Namespace) -> int:
         "candidateB": key["candidateB"],
     }
     print(json.dumps(out, indent=2))
+    if legacy:
+        # A v1.4 caller can request the same alias again for the repair.
+        key_file.unlink()
     return 0
 
 

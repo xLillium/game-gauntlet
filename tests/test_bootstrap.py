@@ -157,3 +157,16 @@ class Bootstrap(unittest.TestCase):
         first = history.read_bytes()
         self.cli(*brief, "--rotate")
         self.assertEqual(first, history.read_bytes())
+
+    def test_legacy_key_alias_never_writes_to_gallery(self):
+        old = self.ops / "cycles/_active_judge_key.json"
+        for i in [1, 2]:
+            src = self.root / "sample.json"
+            src.write_text('{"buildId":"private","value":12}')
+            out = self.root / f"judge{i}"
+            self.cli("prepare_blind_judge", "prepare", "--key-file", old, "--out-dir", out,
+                     "--telemetry-before", src, "--telemetry-after", src)
+            self.assertFalse(old.exists())
+            self.assertNotIn("private", (out / "cand_a_telemetry.json").read_text())
+            self.cli("prepare_blind_judge", "reveal", "--key-file", old, "--judge-winner", "A")
+            self.assertFalse(old.exists())
