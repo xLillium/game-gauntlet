@@ -7,7 +7,7 @@ This reference defines the exact operational contract for every autonomous Gaunt
 ## Stage 0 — Pre-Flight & Kill-Switch Check (~2 min)
 1. **Check `<privateDir>/STOP_GAUNTLET`.** If it exists, halt immediately and do not launch a follow-up thread.
 2. **Verify clean workspace:** Check `git status` on `<defaultBranch>` in `<repoPath>` and ensure no leftover dev server, preview server, headless browser, or Blender/DCC GPU render job from an earlier run is active.
-3. **Load live memory:** Read `<privateDir>/AGENTS.md`, `STATE.md`, `LESSONS.md`, `STEER.md` (if present), and `craft-roadmap.md`. Never load giant historical log files.
+3. **Load live memory & check active salvage branches:** Read `<privateDir>/AGENTS.md`, `STATE.md`, `LESSONS.md`, `STEER.md` (if present), and `craft-roadmap.md`, and run `git branch --list "salvage/*"` in `<repoPath>`. Never load giant historical log files.
 
 ---
 
@@ -18,6 +18,7 @@ This reference defines the exact operational contract for every autonomous Gaunt
    - **Active Focus / Theme Directives (multi-cycle):** If an active theme exists in `STEER.md`, treat it as a persistent multi-cycle goal (never a forced 1-cycle checkbox). Mine ALL matching sections of `craft-roadmap.md` (`Water`, `Reflections`, `Game Feel`, `Audio`, `VFX & Physics`, etc.) for the highest-impact 1–3 unchecked techniques advancing that theme right now, and honor any `overrideBans`.
    - **Bespoke Requests:** If an unchecked custom deliverable exists (not covered by `craft-roadmap.md`), scope 1 clean slice toward it.
    - **Freeze / Taste Guardrails:** Never alter systems frozen in `STEER.md`.
+   - **Anti-Rot Salvage Check (before drifting):** If `git branch --list "salvage/*"` has an active `AFTER`-winning `salvage/cycle-<N>-<slug>` branch `<= 2` cycles old with a localized fixable root cause (and no urgent `STEER.md` override blocks it), evaluate it **first** — either pick rebasing & finishing it in this cycle before core files mutate underneath it (delete the salvage branch once merged), OR explicitly mark it `DROPPED` in `LESSONS.md` and delete the branch so zero salvage branches ever rot silently.
    - **Periodic Studio Polish Sweep:** Every `polishSweepEveryNCycles` (default `5`) feature cycles, if `>= 3` unchecked items exist under `## Open Polish Debt` in `LESSONS.md` (and no urgent `STEER.md` Active Theme overrides it), run a 1-cycle bundled **Studio Polish Sweep** clearing the top 3–5 open polish items in one shot and resetting `cyclesSincePolishSweep: 0`.
    - **Cooldowns:** Never re-attempt a failed `LESSONS.md` angle unless explicitly solving its logged root cause.
 4. **Pick ONE player-visible pillar + 1–3 exact techniques + the lightest matching Gate Mode:**

@@ -28,7 +28,7 @@ All orchestration, memory, and visual archive files live strictly outside the ga
 ### Stage 0 — Pre-flight & Kill-Switch Check (2 min)
 1. **Kill-switch check:** If `{{PRIVATE_DIR}}\STOP_GAUNTLET` exists, stop immediately without launching another cycle.
 2. Check `git status` on `{{DEFAULT_BRANCH}}` in `{{REPO_PATH}}` (must be clean; pull if needed) and verify no lingering dev/preview/capture/DCC GPU job for `{{SLUG}}` is running.
-3. Read `{{PRIVATE_DIR}}\AGENTS.md`, `STATE.md`, `LESSONS.md`, `STEER.md` (if present), and `craft-roadmap.md`.
+3. Read `{{PRIVATE_DIR}}\AGENTS.md`, `STATE.md`, `LESSONS.md`, `STEER.md` (if present), and `craft-roadmap.md`, and run `git branch --list "salvage/*"` in `{{REPO_PATH}}`.
 
 ---
 
@@ -40,6 +40,7 @@ All orchestration, memory, and visual archive files live strictly outside the ga
    - **Active Focus / Theme Directive (multi-cycle):** If `STEER.md` has an active Theme, do **NOT** treat it as a 1-cycle checkbox. Stay on that theme and mine ALL matching sections of `craft-roadmap.md` (`Water`, `Reflections`, `Game Feel`, `Audio`, `VFX & Physics`, etc.) for the highest-impact unchecked 1–3 techniques advancing that goal in this cycle. Respect any `overrideBans` noted on the theme.
    - **Bespoke Requests:** If `STEER.md` has an unchecked Bespoke Request (something not in `craft-roadmap.md`) and no higher-priority active theme blocks it, scope 1 clean slice toward that deliverable.
    - **Freeze / Taste Guardrails:** Never alter systems listed under `Freeze / Taste Guardrails` in `STEER.md`.
+   - **Anti-Rot Salvage Check:** If `git branch --list "salvage/*"` contains an active `AFTER`-winning `salvage/cycle-<N>-<slug>` branch `<= 2` cycles old with a localized fixable root cause (and no overriding `STEER.md` directive), evaluate it **first** — either rebase & finish it in this cycle before shared files drift (deleting the salvage branch once merged), OR explicitly mark it `DROPPED` in `LESSONS.md` and delete the branch so zero salvage branches ever rot silently.
    - **Periodic Studio Polish Sweep (every `{{POLISH_SWEEP_EVERY_N}}` feature cycles):** Check `cyclesSincePolishSweep` in `STATE.md` and `## Open Polish Debt` in `LESSONS.md`. When `cyclesSincePolishSweep >= {{POLISH_SWEEP_EVERY_N}}` AND `>= 3` unchecked items exist under `## Open Polish Debt` (and no urgent `STEER.md` Active Theme overrides it), run a **1-cycle Studio Polish Sweep**: select the top **3–5 highest-visibility unchecked polish-debt items** across the game, bundle them into ONE focused worktree pass, verify all affected views blind, check them off `[x]` in `LESSONS.md`, and reset `cyclesSincePolishSweep: 0` in `STATE.md`.
    - **Cooldowns:** NEVER repeat a recently failed approach from `LESSONS.md` unless you are explicitly solving its logged root cause with a materially stronger design.
 4. Pick **EXACTLY ONE** high-impact, player-visible upgrade — honoring `STEER.md` first, else the single biggest gap standing between our current build and THE BAR — and pair it with **1–3 specific unchecked techniques from `{{PRIVATE_DIR}}\craft-roadmap.md`** using their exact professional craft vocabulary (or the active Bespoke Request).
