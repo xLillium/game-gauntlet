@@ -12,7 +12,7 @@ Usage:
     --before before_1.png before_2.png \
     --after after_1.png after_2.png \
     --out-dir qa/tmp/gauntlet/judge_r1 \
-    --key-file C:/Users/OG/.t3/private/cdlm-driver/cycles/_active_judge_key.json
+    --key-file C:/Users/OG/.t3/private/cdlm-driver/tmp/cycle-1-round-1.key.json
 
   # Optional: include matched media (mp4/wav) and/or telemetry JSONs:
   python prepare_blind_judge.py prepare \
@@ -20,11 +20,11 @@ Usage:
     --media-before b.wav --media-after a.wav \
     --telemetry-before b.json --telemetry-after a.json \
     --out-dir qa/tmp/gauntlet/judge_r1 \
-    --key-file C:/Users/OG/.t3/private/cdlm-driver/cycles/_active_judge_key.json
+    --key-file C:/Users/OG/.t3/private/cdlm-driver/tmp/cycle-1-round-1.key.json
 
   # Deterministically reveal judge verdict:
   python prepare_blind_judge.py reveal \
-    --key-file C:/Users/OG/.t3/private/cdlm-driver/cycles/_active_judge_key.json \
+    --key-file C:/Users/OG/.t3/private/cdlm-driver/tmp/cycle-1-round-1.key.json \
     --judge-winner "Candidate A"
 """
 
@@ -143,6 +143,12 @@ def cmd_prepare(args: argparse.Namespace) -> int:
 
     out_dir = Path(args.out_dir).resolve()
     key_file = Path(args.key_file).resolve()
+    if "cycles" in {part.lower() for part in key_file.parts}:
+        print("ERROR: keys must stay outside the gallery in private tmp/", file=sys.stderr)
+        return 2
+    if args.sweep and len(args.before)>4:
+        print("ERROR: split this sweep into groups of at most 4 matched views", file=sys.stderr)
+        return 2
     try:
         key_file.relative_to(out_dir)
         print(
@@ -153,8 +159,12 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     except ValueError:
         pass
 
-    if out_dir.exists():
-        shutil.rmtree(out_dir)
+    if out_dir.exists() and any(out_dir.iterdir()):
+        print("ERROR: use an empty per-round judge directory", file=sys.stderr)
+        return 2
+    if key_file.exists():
+        print("ERROR: use a new per-round key file", file=sys.stderr)
+        return 2
     out_dir.mkdir(parents=True, exist_ok=True)
 
     # Cryptographic 50/50 assignment: 0 => A=BEFORE, B=AFTER; 1 => A=AFTER, B=BEFORE
@@ -224,7 +234,6 @@ def cmd_prepare(args: argparse.Namespace) -> int:
     public_out = {
         "status": "OK" if (all(s["ok"] for s in sanity_reports) and not zero_diff_fail) else "SANITY_FAILED",
         "outDir": str(out_dir),
-        "keyFile": str(key_file),
         "views": blinded_views,
         "media": blinded_media,
         "telemetry": blinded_telemetry,
@@ -277,6 +286,7 @@ def main() -> int:
     p_prep.add_argument("--telemetry-before", default="", help="Optional BEFORE telemetry JSON path")
     p_prep.add_argument("--telemetry-after", default="", help="Optional AFTER telemetry JSON path")
     p_prep.add_argument("--out-dir", required=True, help="Output folder for blinded cand_a_* / cand_b_* files")
+    p_prep.add_argument("--sweep", action="store_true", help="Limit a polish review to four matched views")
     p_prep.add_argument("--key-file", required=True, help="Sealed key.json path (must be OUTSIDE --out-dir)")
     p_prep.add_argument("--expect-visual-diff", action="store_true", help="Warn if all image pairs have zero pixel diff")
     p_prep.set_defaults(func=cmd_prepare)

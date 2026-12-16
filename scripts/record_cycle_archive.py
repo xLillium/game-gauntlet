@@ -19,7 +19,9 @@ import json
 import mimetypes
 import os
 import shutil
-import subprocess
+import tempfile
+from gallery_payload import deploy
+from round_history import atomic_write, preserve_original, write_round
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -768,14 +770,14 @@ def build_gallery_html(
 """
 
 
-def record_manifest(
+def build_cycle(
     cycles_dir: Path,
-    manifest_path: Path,
+    m: dict,
+    original: dict,
     *,
     max_width: int = DEFAULT_MAX_WIDTH,
     quality: int = DEFAULT_JPEG_QUALITY,
 ) -> None:
-    m = json.loads(manifest_path.read_text(encoding="utf-8"))
     cycle_num = int(m["cycle"])
     c_dir = cycles_dir / f"cycle-{cycle_num}"
     c_dir.mkdir(parents=True, exist_ok=True)
@@ -806,6 +808,9 @@ def record_manifest(
             raise FileNotFoundError(f"After media file not found: {a_src}")
         b_ext = b_src.suffix or (".wav" if mtype == "audio" else ".webm")
         a_ext = a_src.suffix or (".wav" if mtype == "audio" else ".webm")
+        if mtype not in ("audio","video") or any(ext.lower() not in (".mp4",".webm",".wav",".mp3",".ogg",".m4a") for ext in (b_ext,a_ext)):
+            raise ValueError("Unsupported media kind or extension")
+        b_ext,a_ext=b_ext.lower(),a_ext.lower()
         before_dst = c_dir / f"before_{mtype}_{idx}{b_ext}"
         after_dst = c_dir / f"after_{mtype}_{idx}{a_ext}"
         shutil.copy2(b_src, before_dst)
@@ -822,7 +827,10 @@ def record_manifest(
     meta = {
         "cycle": cycle_num,
         "title": m["title"],
-        "gateMode": m.get("gateMode", "still-views"),
+        "gateMode": m.get("gateMode") or ("audio-tap" if any(v["type"]=="audio" for v in saved_media) else "motion-clip" if saved_media else "still-views"),
+        "originalVerdict": original.get("originalVerdict",original["verdict"]),
+        "originalScore": original.get("originalScore",original["score"]),
+        "rescuedInCycle": m.get("rescuedInCycle"),
         "verdict": m["verdict"],
         "score": m["score"],
         "winner": m.get("winner", "AFTER"),
@@ -850,14 +858,57 @@ def record_manifest(
     print(f"Recorded {c_dir} ({len(saved_views)} matched views)")
 
 
+def record_manifest(cycles_dir,manifest_path,*,max_width=DEFAULT_MAX_WIDTH,quality=DEFAULT_JPEG_QUALITY,receipt_only=False):
+    m=json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    n=int(m["cycle"])
+    if n<1:
+        raise ValueError("Cycle must be positive")
+    private=cycles_dir.parent
+    dest=cycles_dir/f"cycle-{n}"
+    if dest.is_symlink() or dest.resolve().parent!=cycles_dir.resolve():
+        raise ValueError("Unexpected cycle directory link")
+    if receipt_only and "round" not in m:
+        raise ValueError("--receipt-only requires round")
+    if m.get("event")=="release":
+        previous=json.loads((dest/"meta.json").read_text("utf-8"))
+        if not m.get("releaseTag"):
+            raise ValueError("Release needs releaseTag")
+        preserve_original(private,dest,m)
+        write_round(private,m)
+        previous["releaseTag"]=m["releaseTag"]
+        atomic_write(dest/"meta.json",json.dumps(previous,indent=2,ensure_ascii=False)+"\n")
+        return
+    if receipt_only:
+        preserve_original(private,dest,m)
+        print("Saved",write_round(private,m))
+        return
+    if not (m.get("media") or m.get("views")):
+        raise ValueError("Refusing to overwrite gallery with empty evidence")
+    if m.get("verdict")=="POLISH":
+        raise ValueError("Use --receipt-only before retry")
+    ensure_robots_txt(cycles_dir)
+    with tempfile.TemporaryDirectory(prefix=".archive-",dir=private) as tmp:
+        stage=Path(tmp)
+        original=preserve_original(private,dest,m)
+        build_cycle(stage,m,original,max_width=max_width,quality=quality)
+        print("Saved",write_round(private,m))
+        old=stage/"previous"
+        if dest.exists():
+            dest.rename(old)
+        try:
+            (stage/dest.name).rename(dest)
+        except Exception:
+            if old.exists():
+                old.rename(dest)
+            raise
+    print("Published local cycle",dest)
+
+
 def rebuild_master_index(cycles_dir: Path, *, title: str, subtitle: str) -> Path:
     ensure_robots_txt(cycles_dir)
     cycles = load_all_cycles(cycles_dir)
     index_path = cycles_dir / "index.html"
-    index_path.write_text(
-        build_gallery_html(cycles_dir, cycles, embed_base64=False, title=title, subtitle=subtitle),
-        encoding="utf-8",
-    )
+    atomic_write(index_path, build_gallery_html(cycles_dir, cycles, embed_base64=False, title=title, subtitle=subtitle))
     print(f"Rebuilt master visual gallery: {index_path} ({len(cycles)} cycles)")
     return index_path
 
@@ -866,6 +917,8 @@ def bundle_for_inline(cycles_dir: Path, cycle_num: int | None, out_path: Path, *
     cycles = load_all_cycles(cycles_dir)
     if cycle_num is not None:
         cycles = [c for c in cycles if int(c.get("cycle", -1)) == cycle_num]
+    if not cycles:
+        raise ValueError("No matching cycles")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(
         build_gallery_html(cycles_dir, cycles, embed_base64=True, title=title, subtitle=subtitle),
@@ -874,38 +927,12 @@ def bundle_for_inline(cycles_dir: Path, cycle_num: int | None, out_path: Path, *
     print(f"Wrote embedded bundle: {out_path} ({out_path.stat().st_size:,} bytes, {len(cycles)} cycles)")
 
 
-def deploy_to_vercel(cycles_dir: Path) -> bool:
-    if not (cycles_dir / ".vercel" / "project.json").is_file():
-        print("Skipping Vercel deploy (cycles/.vercel/project.json not linked).")
-        return False
-    ensure_robots_txt(cycles_dir)
-    env_local = cycles_dir / ".env.local"
-    if env_local.exists():
-        try:
-            env_local.unlink()
-        except OSError:
-            pass
-    print(f"Deploying visual cycle gallery ({cycles_dir}) to Vercel...")
-    res = subprocess.run(
-        "vercel --prod --yes",
-        cwd=str(cycles_dir),
-        shell=True,
-        capture_output=True,
-        text=True,
-    )
-    if res.returncode != 0:
-        print(f"Warning: Vercel deploy failed (exit {res.returncode}): {res.stderr.strip()}", file=sys.stderr)
-        return False
-    out = (res.stdout or "").strip().splitlines()
-    url = out[-1] if out else "(deployed)"
-    print(f"Live gallery deployed: {url}")
-    return True
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description="Archive Game Gauntlet cycle frames and rebuild interactive Before/After gallery.")
     ap.add_argument("--private-dir", type=Path, help="Game's private ops directory (or set GAUNTLET_PRIVATE_DIR)")
     ap.add_argument("--manifest", type=Path, help="Path to cycle manifest JSON")
+    ap.add_argument("--receipt-only", action="store_true", help="Save a judging round without publishing or rotating state")
+    ap.add_argument("--dry-run-deploy", action="store_true", help="Verify a temporary gallery payload offline")
     ap.add_argument("--rebuild-only", action="store_true", help="Only rebuild cycles/index.html")
     ap.add_argument("--no-deploy", action="store_true", help="Skip automatic Vercel deploy")
     ap.add_argument("--deploy-only", action="store_true", help="Only deploy cycles/ to Vercel")
@@ -923,8 +950,14 @@ def main() -> None:
     title, subtitle = load_game_branding(private_dir, args.title, args.subtitle)
 
     should_deploy = False
+    if args.receipt_only and not args.manifest:
+        ap.error("--receipt-only requires --manifest")
+    if args.dry_run_deploy and (args.manifest or args.rebuild_only):
+        ap.error("Dry-run operates on the existing gallery only")
     if args.manifest:
-        record_manifest(cycles_dir, args.manifest, max_width=args.max_width, quality=args.quality)
+        record_manifest(cycles_dir, args.manifest, max_width=args.max_width, quality=args.quality, receipt_only=args.receipt_only)
+        if args.receipt_only:
+            return
         rebuild_master_index(cycles_dir, title=title, subtitle=subtitle)
         # Auto-rotate hot STATE.md / LESSONS.md into archive/ so Turn-0 context never bloats
         brief_script = Path(__file__).resolve().parent / "cycle_brief.py"
@@ -942,8 +975,8 @@ def main() -> None:
     elif args.deploy_only:
         should_deploy = True
 
-    if should_deploy:
-        deploy_to_vercel(cycles_dir)
+    if args.dry_run_deploy or (should_deploy and not args.no_deploy):
+        deploy(cycles_dir, build_gallery_html, title, subtitle, args.dry_run_deploy)
 
     if args.bundle_all:
         bundle_for_inline(cycles_dir, None, args.bundle_all, title=title, subtitle=subtitle)
